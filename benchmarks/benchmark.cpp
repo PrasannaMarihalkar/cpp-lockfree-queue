@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <numeric>
 #include <thread>
@@ -123,7 +124,9 @@ void run_latency_spsc() {
 
     std::sort(latencies_ns.begin(), latencies_ns.end());
     auto pct = [&](double p) {
-        return latencies_ns[static_cast<std::size_t>(p * latencies_ns.size())];
+        std::size_t idx = static_cast<std::size_t>(p * latencies_ns.size());
+        if (idx >= latencies_ns.size()) idx = latencies_ns.size() - 1;
+        return latencies_ns[idx];
     };
     double mean = std::accumulate(latencies_ns.begin(), latencies_ns.end(), 0.0) /
                   latencies_ns.size();
@@ -170,7 +173,9 @@ void run_latency_mutex() {
 
     std::sort(latencies_ns.begin(), latencies_ns.end());
     auto pct = [&](double p) {
-        return latencies_ns[static_cast<std::size_t>(p * latencies_ns.size())];
+        std::size_t idx = static_cast<std::size_t>(p * latencies_ns.size());
+        if (idx >= latencies_ns.size()) idx = latencies_ns.size() - 1;
+        return latencies_ns[idx];
     };
     double mean = std::accumulate(latencies_ns.begin(), latencies_ns.end(), 0.0) /
                   latencies_ns.size();
