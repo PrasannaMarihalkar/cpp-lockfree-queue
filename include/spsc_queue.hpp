@@ -58,19 +58,7 @@
 
 namespace lfq {
 
-#if defined(__cpp_lib_hardware_interference_size)
-inline constexpr std::size_t kCacheLineSize =
-    std::hardware_destructive_interference_size;
-#else
 inline constexpr std::size_t kCacheLineSize = 64;
-#endif
-
-// Rounds n up to the next power of two. Used to validate/derive capacity.
-constexpr std::size_t next_pow2(std::size_t n) {
-    std::size_t p = 1;
-    while (p < n) p <<= 1;
-    return p;
-}
 
 // SPSCQueue<T, Capacity>
 //   - Capacity MUST be a power of two (enforced via static_assert).
@@ -90,13 +78,20 @@ class SPSCQueue {
                       std::is_nothrow_copy_constructible_v<T>,
                   "T should be nothrow movable/copyable for a queue meant "
                   "to be used on a hot path");
+    static_assert(std::is_move_assignable_v<T> || std::is_copy_assignable_v<T>,
+                  "T must be move- or copy-assignable for try_pop");
 
 public:
     SPSCQueue() : buffer_(static_cast<T*>(::operator new[](sizeof(T) * Capacity, std::align_val_t(alignof(T))))) {}
 
-    ~SPSCQueue() {
-        // Drain any constructed-but-unpopped elements.
-        while (try_pop_destroy()) {}
+    ~SPSCQueue() noexcept {
+        // Drain any constructed-but-unpopped elements directly without constructing T tmp.
+        std::size_t tail = tail_.load(std::memory_order_relaxed);
+        const std::size_t head = head_.load(std::memory_order_acquire);
+        while (tail != head) {
+            buffer_[tail].~T();
+            tail = (tail + 1) & mask_;
+        }
         ::operator delete[](buffer_, std::align_val_t(alignof(T)));
     }
 
@@ -162,33 +157,16 @@ public:
     static constexpr std::size_t capacity() noexcept { return Capacity - 1; }
 
 private:
-    bool try_pop_destroy() {
-        T tmp;
-        if constexpr (std::is_default_constructible_v<T>) {
-            return try_pop(tmp);
-        } else {
-            // For non-default-constructible T, drain manually.
-            const std::size_t tail = tail_.load(std::memory_order_relaxed);
-            const std::size_t head = head_.load(std::memory_order_acquire);
-            if (tail == head) return false;
-            buffer_[tail].~T();
-            tail_.store((tail + 1) & mask_, std::memory_order_release);
-            return true;
-        }
-    }
-
     static constexpr std::size_t mask_ = Capacity - 1;
     T* buffer_;
 
     // --- Producer-owned line ---
     alignas(kCacheLineSize) std::atomic<std::size_t> head_{0};
-    std::size_t cached_tail_{0};  // producer's private cache of tail_, no padding needed (single-threaded access)
-    char pad1_[kCacheLineSize - sizeof(std::atomic<std::size_t>) - sizeof(std::size_t)];
+    std::size_t cached_tail_{0};
 
     // --- Consumer-owned line ---
     alignas(kCacheLineSize) std::atomic<std::size_t> tail_{0};
     std::size_t cached_head_{0};
-    char pad2_[kCacheLineSize - sizeof(std::atomic<std::size_t>) - sizeof(std::size_t)];
 };
 
 }  // namespace lfq

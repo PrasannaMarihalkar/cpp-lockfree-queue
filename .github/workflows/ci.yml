@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'portfolio/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & test Release (-DNDEBUG)
+        run: |
+          mkdir -p build-rel && cd build-rel
+          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror" ..
+          make -j$(nproc)
+          ctest --output-on-failure
+      - name: Build & test ASan + UBSan
+        run: |
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/tests.cpp -pthread -o tests_asan
+          ./tests_asan
+      - name: Build & test ThreadSanitizer
+        run: |
+          g++ -std=c++17 -O2 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=thread -fno-omit-frame-pointer -Iinclude tests/tests.cpp -pthread -o tests_tsan
+          ./tests_tsan

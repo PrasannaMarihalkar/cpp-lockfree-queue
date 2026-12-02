@@ -1,19 +1,19 @@
 === Throughput benchmark (20000000 items, 65536 capacity) ===
-[lock-free SPSC    ] throughput:    554754244 items/sec  (0.036 sec for 20000000 items)
-[mutex queue       ] throughput:     14732478 items/sec  (1.358 sec for 20000000 items)
+[lock-free SPSC    ] throughput:    375905481 items/sec  (0.053 sec for 20000000 items)
+[mutex queue       ] throughput:      7841078 items/sec  (2.551 sec for 20000000 items)
 
 [SPSC ping-pong latency, round-trip, 200000 iters]
-  min:       100 ns
-  mean:      395 ns
-  median:    400 ns
-  p99:       600 ns
-  p99.9:     700 ns
-  max:    676300 ns
+  min:       247 ns
+  mean:      386 ns
+  median:    325 ns
+  p99:       425 ns
+  p99.9:    5819 ns
+  max:    1712926 ns
 
 [Mutex ping-pong latency, round-trip, 200000 iters]
-  min:       500 ns
-  mean:     3480 ns
-  median:   1900 ns
-  p99:     23600 ns
-  p99.9:  128100 ns
-  max:    16036500 ns
+  min:       412 ns
+  mean:     1812 ns
+  median:   1521 ns
+  p99:      8153 ns
+  p99.9:   55282 ns
+  max:    1222383 ns
