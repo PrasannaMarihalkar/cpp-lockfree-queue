@@ -140,6 +140,9 @@ public:
         return (head - tail) & kMask;
     }
 
+    // Reports whether the queue's internal head and tail index atomics are
+    // lock-free on the target platform. This does not check user-provided T
+    // constructors, assignment operators, or destructors.
     bool is_lock_free() const noexcept {
         return producer_.head.is_lock_free() && consumer_.tail.is_lock_free();
     }
