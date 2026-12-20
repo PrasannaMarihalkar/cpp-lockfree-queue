@@ -20,8 +20,10 @@
 - No claim of formal verification is made.
 - Benchmark results are environment-specific and must be rerun on target hardware before being quoted as performance claims.
 
-## Remaining external validation
+## Post-merge status and remaining external validation
 
+- PR #2 was merged into `main` at `e909e39` (post-merge CI run `50596357594` passed across Linux GCC/Clang Debug & Release, ASan+UBSan, TSan, and Windows/MSVC Release).
+- `MutexRingQueue` storage was moved from an embedded `std::optional<T> slots_[Capacity]` array to a heap-allocated `std::unique_ptr<std::optional<T>[]>` (single allocation at construction, zero per-operation allocation) to avoid large stack footprints when benchmarking large capacities on Windows.
+- Windows/MSVC benchmark build and smoke test are now enabled in CI.
 - Run on ARM64 and macOS if those platforms are part of the intended support matrix.
 - Formal verification / model checking has not been performed.
-- Review the final Git diff before merging PR #2.

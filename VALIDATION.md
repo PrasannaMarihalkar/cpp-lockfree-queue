@@ -1,10 +1,12 @@
 # Validation record
 
 Validation combines:
-1. **GitHub Actions CI on HEAD `6fb7e2e`** (runs `50595344362` pull_request and `50595340230` push) — Linux GCC (Debug/Release), Linux Clang (Debug/Release), Linux ASan+UBSan, Linux TSan, and Windows/MSVC (Release).
-2. **Prior local container validation (2026-12-20, before subsequent PR review commits)** — included below for static-analysis context only; static analyzers were **not** re-run on HEAD `6fb7e2e`.
+1. **GitHub Actions CI on merged `main` (`e909e39`, PR #2)** — run `50596357594` (`push` to `main`) — Linux GCC (Debug/Release), Linux Clang (Debug/Release), Linux ASan+UBSan, Linux TSan, and Windows/MSVC (Release).
+2. **Prior local container validation (2026-12-20, before PR #2 review commits)** — included below for static-analysis context only; static analyzers were **not** re-run locally on `e909e39` or subsequent commits.
 
-## Hosted CI results (HEAD `6fb7e2e`)
+## Hosted CI results (merged PR #2, `e909e39`)
+
+Run `50596357594`: https://github.com/PrasannaMarihalkar/cpp-lockfree-queue/actions/runs/50596357594
 
 | Configuration | Result |
 |---|---|
@@ -12,7 +14,8 @@ Validation combines:
 | Linux / Clang (Debug & Release, `-Wall -Wextra -Wpedantic -Werror`) | PASS |
 | Linux / AddressSanitizer + UndefinedBehaviorSanitizer | PASS |
 | Linux / ThreadSanitizer | PASS |
-| Windows / MSVC (Release, `/W4 /permissive-`) | PASS |
+| Linux / CMake package install (default & custom `CMAKE_INSTALL_INCLUDEDIR`) | PASS |
+| Windows / MSVC (Release, `/W4 /permissive-`, tests) | PASS |
 
 ## Prior local container static analysis & environment
 
@@ -47,7 +50,7 @@ The test executable contains 15 test cases:
 
 ## Benchmark snapshot
 
-`benchmark_output.txt` records an earlier unpinned container run with GCC 14.2 Release, 5,000,000 items, and five measured throughput repetitions. It is included as a reproducibility example only. Container scheduling, available CPU quota, host load, and virtualization can materially change the result. Re-run on the target hardware before citing a performance number.
+`benchmark_output.txt` records an illustrative unpinned container run with GCC 14.2 Release, 5,000,000 items, and five measured throughput repetitions. It is **not** a reproducible target-machine performance claim. Container scheduling, available CPU quota, host load, and virtualization can materially change the result. Re-run on the target hardware before citing any performance number.
 
 ## Not verified
 
