@@ -31,6 +31,48 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Verify CMake package install (default and custom includedir)
+        if: matrix.compiler == 'g++' && matrix.build_type == 'Release'
+        run: |
+          set -euo pipefail
+          for incdir in include custom_include; do
+            prefix="$RUNNER_TEMP/install-$incdir"
+            cbuild="$RUNNER_TEMP/consumer-build-$incdir"
+            csrc="$RUNNER_TEMP/consumer-src-$incdir"
+            rm -rf "$prefix" "$cbuild" "$csrc"
+            cmake -S . -B "$RUNNER_TEMP/pkg-build-$incdir" \
+              -DCMAKE_INSTALL_PREFIX="$prefix" \
+              -DCMAKE_INSTALL_INCLUDEDIR="$incdir" \
+              -DQUEUE_BUILD_BENCHMARKS=OFF
+            cmake --install "$RUNNER_TEMP/pkg-build-$incdir"
+            mkdir -p "$csrc"
+            cat > "$csrc/CMakeLists.txt" <<'EOF'
+          cmake_minimum_required(VERSION 3.16)
+          project(consumer LANGUAGES CXX)
+          find_package(cpp_lockfree_queue REQUIRED)
+          add_executable(consumer main.cpp)
+          target_link_libraries(consumer PRIVATE lfq::spsc_queue)
+          EOF
+            cat > "$csrc/main.cpp" <<'EOF'
+          #include <spsc_queue.hpp>
+          int main() {
+              lfq::SPSCQueue<int, 4> q;
+              int out = 0;
+              return (q.try_push(42) && q.try_pop(out) && out == 42) ? 0 : 1;
+          }
+          EOF
+            cmake -S "$csrc" -B "$cbuild" -DCMAKE_PREFIX_PATH="$prefix"
+            cmake --build "$cbuild"
+            "$cbuild/consumer"
+          done
+      - name: Verify benchmark CLI validation
+        if: matrix.compiler == 'g++' && matrix.build_type == 'Release'
+        run: |
+          ./build/queue_benchmark --help
+          ! ./build/queue_benchmark --items 0
+          ! ./build/queue_benchmark --items 999999999999
+          ! ./build/queue_benchmark --runs 0
+          ! ./build/queue_benchmark --runs 101
 
   sanitizers:
     name: Linux / ${{ matrix.sanitizer }}

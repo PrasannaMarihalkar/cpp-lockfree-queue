@@ -5,12 +5,15 @@ option(QUEUE_BUILD_BENCHMARKS "Build the standalone benchmark executable" ON)
 set(QUEUE_SANITIZER "none" CACHE STRING "Sanitizer: none, address-undefined, or thread")
 set_property(CACHE QUEUE_SANITIZER PROPERTY STRINGS none address-undefined thread)
 
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
 find_package(Threads REQUIRED)
 
 add_library(spsc_queue INTERFACE)
 target_include_directories(spsc_queue INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(spsc_queue INTERFACE cxx_std_17)
 
 function(queue_enable_warnings target)
@@ -52,9 +55,6 @@ if(QUEUE_BUILD_BENCHMARKS)
     target_link_libraries(queue_benchmark PRIVATE spsc_queue Threads::Threads)
     queue_enable_warnings(queue_benchmark)
 endif()
-
-include(GNUInstallDirs)
-include(CMakePackageConfigHelpers)
 
 install(TARGETS spsc_queue
         EXPORT cpp_lockfree_queueTargets)
