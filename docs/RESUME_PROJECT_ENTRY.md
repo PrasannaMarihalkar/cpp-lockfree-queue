@@ -1,7 +1,5 @@
 # Resume Project Entries (Verified Evidence Only)
 
-*(Reviewer note: consider keeping this file local/private rather than on the public default branch if preferred for portfolio presentation.)*
-
 ## Version A — Software Development Engineer (SDE)
 **Bounded SPSC Ring Buffer** | *C++17, Atomics, CMake, GitHub Actions*
 - Implemented a header-only C++17 bounded single-producer/single-consumer (SPSC) ring buffer using acquire/release atomics, power-of-two masking, and `std::allocator`-managed object lifetime (`construct`, `std::launder`, `destroy`).

@@ -40,7 +40,7 @@
 | R3-M7 | Build | `scripts/*.sh` | `set -e` dead `ec=$?`, missing `--mode` validation, GNU-only `date -Is` | **Fixed** |
 | R3-M8 | Build | `benchmarks/experiments/*.cpp` | `phase5_fair_benchmark` defaulted to `per-thread`; missing CLI validation; silent CSV failures | **Fixed** |
 | R4-M4 | Recruiter | `AGENTS.md:14` | Called `docs/MEMORY_MODEL.md` a `"proof"` | **Fixed** |
-| R4-M5 | Recruiter | `docs/` | Note: Reviewer 4 recommended keeping `RESUME_PROJECT_ENTRY.md` & `INTERVIEW_PREPARATION.md` private/optional | **Created as requested** — user may decide whether to keep them public or local before pushing |
+| R4-M5 | Recruiter | `docs/` | Keep personal interview prep out of the public branch; verify resume entry factualness | **Fixed** (`INTERVIEW_PREPARATION.md` backed up locally outside repo and excluded from release branch; `RESUME_PROJECT_ENTRY.md` audited and retained) |
 
 ### Low / Informational
 - Fixed: `std::addressof` in `batched_spsc_matched_queue.hpp` (R1-L2), cv-unqualified/`!is_abstract_v`/`is_nothrow_destructible_v` `static_assert`s (R1-L3), clamping `requested_count`/`maximum_count` to `Capacity - 1` (R1-L4), loading `tail` before `head` in `size_approx()` (R1-L5), even-`--runs` median in `benchmarks/benchmark.cpp` (R2-L1), `.gitattributes` + LF/executable bits (R3-L10), `.gitignore` updates (R3-L11), `benchmark_output.txt` provenance header (R4-M1), `phase2` virtualized topology inline note (R4-M3).
