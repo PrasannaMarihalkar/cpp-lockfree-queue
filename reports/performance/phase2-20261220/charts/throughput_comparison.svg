@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="380.0" y="26" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Throughput Comparison: Atomic SPSC vs Bounded Mutex Ring (WSL2)</text>
+<text x="380.0" y="44" text-anchor="middle" font-size="11" fill="#555">Measured invocation medians (20M items x 7 runs each, capacity 65,535, GCC 13.3.0 -O3)</text>
+<line x1="70" y1="355.0" x2="730" y2="355.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="359.0" text-anchor="end" font-size="11" fill="#444">0</text>
+<line x1="70" y1="312.1" x2="730" y2="312.1" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="316.1" text-anchor="end" font-size="11" fill="#444">100</text>
+<line x1="70" y1="269.3" x2="730" y2="269.3" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="273.3" text-anchor="end" font-size="11" fill="#444">200</text>
+<line x1="70" y1="226.4" x2="730" y2="226.4" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="230.4" text-anchor="end" font-size="11" fill="#444">300</text>
+<line x1="70" y1="183.6" x2="730" y2="183.6" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="187.6" text-anchor="end" font-size="11" fill="#444">400</text>
+<line x1="70" y1="140.7" x2="730" y2="140.7" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="144.7" text-anchor="end" font-size="11" fill="#444">500</text>
+<line x1="70" y1="97.9" x2="730" y2="97.9" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="101.9" text-anchor="end" font-size="11" fill="#444">600</text>
+<line x1="70" y1="55.0" x2="730" y2="55.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="59.0" text-anchor="end" font-size="11" fill="#444">700</text>
+<text x="18" y="205.0" transform="rotate(-90 18 205.0)" text-anchor="middle" font-size="12" fill="#222">Throughput (M items/s)</text>
+<line x1="70" y1="55" x2="70" y2="355" stroke="#333" stroke-width="1.2"/>
+<line x1="70" y1="355" x2="730" y2="355" stroke="#333" stroke-width="1.2"/>
+<line x1="400.0" y1="55" x2="400.0" y2="355" stroke="#9ca3af" stroke-dasharray="4,4"/>
+<rect x="85.4" y="165.2" width="37.4" height="189.8" fill="#2563eb"/>
+<text x="104.1" y="160.2" text-anchor="middle" font-size="10" fill="#1e40af">443</text>
+<rect x="126.8" y="351.9" width="37.4" height="3.1" fill="#dc2626"/>
+<text x="145.5" y="346.9" text-anchor="middle" font-size="10" fill="#991b1b">7.2</text>
+<text x="124.8" y="373" text-anchor="middle" font-size="11" fill="#333">Unr #1</text>
+<rect x="195.4" y="111.9" width="37.4" height="243.1" fill="#2563eb"/>
+<text x="214.1" y="106.9" text-anchor="middle" font-size="10" fill="#1e40af">567</text>
+<rect x="236.8" y="351.7" width="37.4" height="3.3" fill="#dc2626"/>
+<text x="255.5" y="346.7" text-anchor="middle" font-size="10" fill="#991b1b">7.6</text>
+<text x="234.8" y="373" text-anchor="middle" font-size="11" fill="#333">Unr #2</text>
+<rect x="305.4" y="98.1" width="37.4" height="256.9" fill="#2563eb"/>
+<text x="324.1" y="93.1" text-anchor="middle" font-size="10" fill="#1e40af">599</text>
+<rect x="346.8" y="350.5" width="37.4" height="4.5" fill="#dc2626"/>
+<text x="365.5" y="345.5" text-anchor="middle" font-size="10" fill="#991b1b">10.5</text>
+<text x="344.8" y="373" text-anchor="middle" font-size="11" fill="#333">Unr #3</text>
+<rect x="415.4" y="107.5" width="37.4" height="247.5" fill="#2563eb"/>
+<text x="434.1" y="102.5" text-anchor="middle" font-size="10" fill="#1e40af">577</text>
+<rect x="456.8" y="351.1" width="37.4" height="3.9" fill="#dc2626"/>
+<text x="475.5" y="346.1" text-anchor="middle" font-size="10" fill="#991b1b">9.2</text>
+<text x="454.8" y="373" text-anchor="middle" font-size="11" fill="#333">0,2 #1</text>
+<rect x="525.4" y="141.1" width="37.4" height="213.9" fill="#2563eb"/>
+<text x="544.1" y="136.1" text-anchor="middle" font-size="10" fill="#1e40af">499</text>
+<rect x="566.8" y="350.8" width="37.4" height="4.2" fill="#dc2626"/>
+<text x="585.5" y="345.8" text-anchor="middle" font-size="10" fill="#991b1b">9.7</text>
+<text x="564.8" y="373" text-anchor="middle" font-size="11" fill="#333">0,2 #2</text>
+<rect x="635.4" y="121.3" width="37.4" height="233.7" fill="#2563eb"/>
+<text x="654.1" y="116.3" text-anchor="middle" font-size="10" fill="#1e40af">545</text>
+<rect x="676.8" y="351.9" width="37.4" height="3.1" fill="#dc2626"/>
+<text x="695.5" y="346.9" text-anchor="middle" font-size="10" fill="#991b1b">7.3</text>
+<text x="674.8" y="373" text-anchor="middle" font-size="11" fill="#333">0,2 #3</text>
+<text x="235.0" y="393" text-anchor="middle" font-size="11" font-weight="bold" fill="#444">Unrestricted CPUs</text>
+<text x="565.0" y="393" text-anchor="middle" font-size="11" font-weight="bold" fill="#444">CPU-set constrained (taskset -c 0,2)</text>
+<rect x="490" y="398" width="12" height="12" fill="#2563eb"/>
+<text x="507" y="408" font-size="11" fill="#222">atomic SPSC ring</text>
+<rect x="615" y="398" width="12" height="12" fill="#dc2626"/>
+<text x="632" y="408" font-size="11" fill="#222">bounded mutex ring</text>
+</svg>

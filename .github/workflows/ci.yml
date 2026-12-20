@@ -2,16 +2,20 @@ name: CI
 
 on:
   push:
-    branches: [main, "hardening/**", "feature/**", "improvement/**"]
+    branches: [main, "hardening/**", "feature/**", "improvement/**", "publication/**"]
   pull_request:
     branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux:
-    name: Linux / ${{ matrix.compiler }}
+    name: Linux / ${{ matrix.compiler }} (${{ matrix.build_type }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -20,6 +24,8 @@ jobs:
         build_type: [Debug, Release]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Install Clang
         if: matrix.compiler == 'clang++'
         run: sudo apt-get update && sudo apt-get install -y clang
@@ -37,14 +43,15 @@ jobs:
           set -euo pipefail
           for incdir in include custom_include; do
             prefix="$RUNNER_TEMP/install-$incdir"
+            pbuild="$RUNNER_TEMP/pkg-build-$incdir"
             cbuild="$RUNNER_TEMP/consumer-build-$incdir"
             csrc="$RUNNER_TEMP/consumer-src-$incdir"
-            rm -rf "$prefix" "$cbuild" "$csrc"
-            cmake -S . -B "$RUNNER_TEMP/pkg-build-$incdir" \
+            rm -rf "$prefix" "$pbuild" "$cbuild" "$csrc"
+            cmake -S . -B "$pbuild" \
               -DCMAKE_INSTALL_PREFIX="$prefix" \
               -DCMAKE_INSTALL_INCLUDEDIR="$incdir" \
               -DQUEUE_BUILD_BENCHMARKS=OFF
-            cmake --install "$RUNNER_TEMP/pkg-build-$incdir"
+            cmake --install "$pbuild"
             mkdir -p "$csrc"
             cat > "$csrc/CMakeLists.txt" <<'EOF'
           cmake_minimum_required(VERSION 3.16)
@@ -54,18 +61,21 @@ jobs:
           target_link_libraries(consumer PRIVATE lfq::spsc_queue)
           EOF
             cat > "$csrc/main.cpp" <<'EOF'
+          #include <mutex_queue.hpp>
           #include <spsc_queue.hpp>
           int main() {
               lfq::SPSCQueue<int, 4> q;
-              int out = 0;
-              return (q.try_push(42) && q.try_pop(out) && out == 42) ? 0 : 1;
+              lfq::MutexRingQueue<int, 4> mq;
+              int out = 0, mout = 0;
+              return (q.try_push(42) && q.try_pop(out) && out == 42 &&
+                      mq.try_push(99) && mq.try_pop(mout) && mout == 99) ? 0 : 1;
           }
           EOF
             cmake -S "$csrc" -B "$cbuild" -DCMAKE_PREFIX_PATH="$prefix"
             cmake --build "$cbuild"
             "$cbuild/consumer"
           done
-      - name: Verify benchmark CLI validation
+      - name: Verify benchmark CLI validation and smoke test
         if: matrix.compiler == 'g++' && matrix.build_type == 'Release'
         run: |
           ./build/queue_benchmark --help
@@ -73,6 +83,27 @@ jobs:
           ! ./build/queue_benchmark --items 999999999999
           ! ./build/queue_benchmark --runs 0
           ! ./build/queue_benchmark --runs 101
+          ./build/queue_benchmark --items 100000 --runs 2
+
+  experiments:
+    name: Linux / Experiments (Release + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B build-exp -DCMAKE_BUILD_TYPE=Release -DQUEUE_BUILD_EXPERIMENTS=ON -DQUEUE_BUILD_BENCHMARKS=OFF
+      - name: Build
+        run: cmake --build build-exp --parallel
+      - name: Test
+        run: ctest --test-dir build-exp --output-on-failure
+      - name: Experimental smoke tests
+        run: |
+          ./build-exp/phase3_benchmark --smoke --mode=unrestricted --payload=8 --queue=all --batch=16
+          ./build-exp/phase4_benchmark --smoke --mode=unrestricted --payload=8 --queue=direct --batch=16
+          ./build-exp/phase5_benchmark --smoke --mode=unrestricted --payload=8 --queue=batched_spsc --batch=16
+          ./build-exp/phase5_fair_benchmark --smoke --mode=unrestricted --payload=8 --queue=matched_spsc --batch=16
 
   sanitizers:
     name: Linux / ${{ matrix.sanitizer }}
@@ -81,10 +112,16 @@ jobs:
       fail-fast: false
       matrix:
         sanitizer: [address-undefined, thread]
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DQUEUE_SANITIZER=${{ matrix.sanitizer }} -DQUEUE_BUILD_BENCHMARKS=OFF
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DQUEUE_SANITIZER=${{ matrix.sanitizer }} -DQUEUE_BUILD_BENCHMARKS=OFF -DQUEUE_BUILD_EXPERIMENTS=ON
       - name: Build
         run: cmake --build build --parallel
       - name: Test
@@ -95,6 +132,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Configure
         run: cmake -S . -B build -A x64
       - name: Build

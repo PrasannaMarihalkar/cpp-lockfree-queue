@@ -1,0 +1,32 @@
+Phase 3 Benchmark | env=WSL2 | mode=unrestricted | items=100000 | runs=2 | lat_iters=5000 | usable_cap=65535
+Compiler: GCC 13.3.0 | C++: 201703
+
+[payload=8B queue=spsc batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=375 ns | p99=465 ns | p99.9=16445 ns | verified
+  rep 1/2:     168.72 M items/s | locks/item=0.0000 | verified
+  rep 2/2:     383.77 M items/s | locks/item=0.0000 | verified
+
+[payload=8B queue=mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=2141 ns | p99=10328 ns | p99.9=125066 ns | verified
+  rep 1/2:       5.18 M items/s | locks/item=2.0000 | verified
+  rep 2/2:       5.00 M items/s | locks/item=2.0000 | verified
+
+[payload=8B queue=batched_mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=2133 ns | p99=21929 ns | p99.9=103588 ns | verified
+  rep 1/2:       5.61 M items/s | locks/item=2.0048 | verified
+  rep 2/2:       5.61 M items/s | locks/item=2.0118 | verified
+
+[payload=8B queue=batched_mutex batch=4 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=2298 ns | p99=12489 ns | p99.9=56691 ns | verified
+  rep 1/2:      22.78 M items/s | locks/item=0.5005 | verified
+  rep 2/2:      30.65 M items/s | locks/item=0.5026 | verified
+
+[payload=8B queue=batched_mutex batch=16 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=1840 ns | p99=5992 ns | p99.9=91687 ns | verified
+  rep 1/2:      65.55 M items/s | locks/item=0.1255 | verified
+  rep 2/2:      66.07 M items/s | locks/item=0.1257 | verified
+
+[payload=8B queue=batched_mutex batch=64 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=2356 ns | p99=13094 ns | p99.9=56636 ns | verified
+  rep 1/2:     142.84 M items/s | locks/item=0.0317 | verified
+  rep 2/2:     139.54 M items/s | locks/item=0.0314 | verified

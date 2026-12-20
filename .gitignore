@@ -1,9 +1,29 @@
+# Build outputs
 /build*/
 /cmake-build-*/
+/install-test/
 *.o
 *.obj
 *.exe
 *.out
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.pdb
+*.ilk
 *.profraw
 *.profdata
-/install-test/
+
+# Ad-hoc local benchmark run directories
+/reports/performance/run-*/
+/reports/performance/phase*-run-*/
+
+# Python & editor artifacts
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

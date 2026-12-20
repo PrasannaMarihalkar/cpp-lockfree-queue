@@ -1,0 +1,4 @@
+[PASS] BatchedSPSCQueue minimum capacity (Capacity=2)
+[PASS] BatchedSPSCQueue wraparound/split/partial (8/64/256B)
+[PASS] BatchedSPSCQueue concurrent stress (8/64/256B, B=1/4/16/64)
+All Phase 5 BatchedSPSCQueue tests passed.

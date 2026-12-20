@@ -37,6 +37,10 @@ class SPSCQueue {
                   "Capacity must be a power of two");
     static_assert(std::is_object_v<T> && !std::is_array_v<T>,
                   "T must be a non-array object type");
+    static_assert(std::is_same_v<T, std::remove_cv_t<T>>,
+                  "T must be cv-unqualified");
+    static_assert(!std::is_abstract_v<T>,
+                  "T must not be an abstract type");
     static_assert(std::is_nothrow_destructible_v<T>,
                   "T must have a non-throwing destructor");
 
@@ -139,9 +143,11 @@ public:
 
     // A hint for telemetry only. Concurrent calls do not take a consistent
     // snapshot and must never be used to decide whether push/pop will succeed.
+    // Loading tail before head avoids a single push+pop between loads wrapping
+    // the reported difference to Capacity - 1.
     std::size_t size_approx() const noexcept {
-        const std::size_t head = producer_.head.load(std::memory_order_relaxed);
         const std::size_t tail = consumer_.tail.load(std::memory_order_relaxed);
+        const std::size_t head = producer_.head.load(std::memory_order_relaxed);
         return (head - tail) & kMask;
     }
 

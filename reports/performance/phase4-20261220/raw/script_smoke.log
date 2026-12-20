@@ -1,0 +1,4 @@
+Detected environment: WSL2
+Running smoke test...
+Smoke test passed.
+Done (WSL2, mode=per-thread). Outputs in: /tmp/phase4_script_smoke

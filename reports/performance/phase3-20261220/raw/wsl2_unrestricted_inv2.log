@@ -1,0 +1,148 @@
+--- unrestricted inv=2 start=2026-12-20T08:12:54+00:00 ---
+Phase 3 Benchmark | env=WSL2 | mode=unrestricted | items=5000000 | runs=5 | lat_iters=50000 | usable_cap=65535
+Compiler: GCC 13.3.0 | C++: 201703
+
+[payload=8B queue=spsc batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=414 ns | p99=595 ns | p99.9=10471 ns | verified
+  rep 1/5:     473.01 M items/s | locks/item=0.0000 | verified
+  rep 2/5:     520.24 M items/s | locks/item=0.0000 | verified
+  rep 3/5:     490.76 M items/s | locks/item=0.0000 | verified
+  rep 4/5:     434.50 M items/s | locks/item=0.0000 | verified
+  rep 5/5:     333.71 M items/s | locks/item=0.0000 | verified
+
+[payload=8B queue=mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=2164 ns | p99=12323 ns | p99.9=167231 ns | verified
+  rep 1/5:       6.43 M items/s | locks/item=2.0000 | verified
+  rep 2/5:       7.18 M items/s | locks/item=2.0000 | verified
+  rep 3/5:       6.84 M items/s | locks/item=2.0000 | verified
+  rep 4/5:       6.42 M items/s | locks/item=2.0000 | verified
+  rep 5/5:       7.09 M items/s | locks/item=2.0000 | verified
+
+[payload=8B queue=batched_mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=1845 ns | p99=9015 ns | p99.9=52144 ns | verified
+  rep 1/5:       6.70 M items/s | locks/item=2.0151 | verified
+  rep 2/5:       6.89 M items/s | locks/item=2.0111 | verified
+  rep 3/5:       6.64 M items/s | locks/item=2.0129 | verified
+  rep 4/5:       6.63 M items/s | locks/item=2.0141 | verified
+  rep 5/5:       6.75 M items/s | locks/item=2.0145 | verified
+
+[payload=8B queue=batched_mutex batch=4 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=1874 ns | p99=11465 ns | p99.9=232194 ns | verified
+  rep 1/5:      18.33 M items/s | locks/item=0.5168 | verified
+  rep 2/5:      22.29 M items/s | locks/item=0.5080 | verified
+  rep 3/5:      25.10 M items/s | locks/item=0.5072 | verified
+  rep 4/5:      23.56 M items/s | locks/item=0.5065 | verified
+  rep 5/5:      24.14 M items/s | locks/item=0.5043 | verified
+
+[payload=8B queue=batched_mutex batch=16 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=1885 ns | p99=9326 ns | p99.9=35535 ns | verified
+  rep 1/5:      69.56 M items/s | locks/item=0.1310 | verified
+  rep 2/5:      68.74 M items/s | locks/item=0.1302 | verified
+  rep 3/5:      68.52 M items/s | locks/item=0.1309 | verified
+  rep 4/5:      65.40 M items/s | locks/item=0.1299 | verified
+  rep 5/5:      49.87 M items/s | locks/item=0.1347 | verified
+
+[payload=8B queue=batched_mutex batch=64 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=2471 ns | p99=39523 ns | p99.9=271219 ns | verified
+  rep 1/5:      76.62 M items/s | locks/item=0.0387 | verified
+  rep 2/5:      94.71 M items/s | locks/item=0.0343 | verified
+  rep 3/5:     121.73 M items/s | locks/item=0.0336 | verified
+  rep 4/5:     122.20 M items/s | locks/item=0.0344 | verified
+  rep 5/5:     119.49 M items/s | locks/item=0.0339 | verified
+
+[payload=64B queue=spsc batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=360 ns | p99=531 ns | p99.9=10467 ns | verified
+  rep 1/5:      45.89 M items/s | locks/item=0.0000 | verified
+  rep 2/5:      53.04 M items/s | locks/item=0.0000 | verified
+  rep 3/5:      54.90 M items/s | locks/item=0.0000 | verified
+  rep 4/5:      53.38 M items/s | locks/item=0.0000 | verified
+  rep 5/5:      47.72 M items/s | locks/item=0.0000 | verified
+
+[payload=64B queue=mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=1787 ns | p99=10090 ns | p99.9=110236 ns | verified
+  rep 1/5:       7.27 M items/s | locks/item=2.0000 | verified
+  rep 2/5:       7.13 M items/s | locks/item=2.0000 | verified
+  rep 3/5:       6.65 M items/s | locks/item=2.0000 | verified
+  rep 4/5:       7.17 M items/s | locks/item=2.0000 | verified
+  rep 5/5:       7.35 M items/s | locks/item=2.0000 | verified
+
+[payload=64B queue=batched_mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=1895 ns | p99=10305 ns | p99.9=99898 ns | verified
+  rep 1/5:       4.32 M items/s | locks/item=2.0635 | verified
+  rep 2/5:       4.40 M items/s | locks/item=2.0672 | verified
+  rep 3/5:       4.48 M items/s | locks/item=2.0623 | verified
+  rep 4/5:       4.51 M items/s | locks/item=2.0684 | verified
+  rep 5/5:       4.47 M items/s | locks/item=2.0571 | verified
+
+[payload=64B queue=batched_mutex batch=4 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=2000 ns | p99=9904 ns | p99.9=130213 ns | verified
+  rep 1/5:       7.31 M items/s | locks/item=0.5703 | verified
+  rep 2/5:       7.05 M items/s | locks/item=0.5760 | verified
+  rep 3/5:       7.25 M items/s | locks/item=0.5721 | verified
+  rep 4/5:       7.66 M items/s | locks/item=0.5600 | verified
+  rep 5/5:       7.40 M items/s | locks/item=0.5631 | verified
+
+[payload=64B queue=batched_mutex batch=16 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=2406 ns | p99=11630 ns | p99.9=81160 ns | verified
+  rep 1/5:      16.48 M items/s | locks/item=0.1734 | verified
+  rep 2/5:      17.72 M items/s | locks/item=0.1714 | verified
+  rep 3/5:      17.21 M items/s | locks/item=0.1752 | verified
+  rep 4/5:      16.86 M items/s | locks/item=0.1756 | verified
+  rep 5/5:      16.93 M items/s | locks/item=0.1734 | verified
+
+[payload=64B queue=batched_mutex batch=64 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=11015 ns | p99=92739 ns | p99.9=398422 ns | verified
+  rep 1/5:      28.46 M items/s | locks/item=0.0803 | verified
+  rep 2/5:      28.07 M items/s | locks/item=0.0814 | verified
+  rep 3/5:      26.36 M items/s | locks/item=0.0790 | verified
+  rep 4/5:      27.90 M items/s | locks/item=0.0774 | verified
+  rep 5/5:      28.68 M items/s | locks/item=0.0787 | verified
+
+[payload=256B queue=spsc batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=374 ns | p99=533 ns | p99.9=1322 ns | verified
+  rep 1/5:      21.25 M items/s | locks/item=0.0000 | verified
+  rep 2/5:      22.07 M items/s | locks/item=0.0000 | verified
+  rep 3/5:      23.48 M items/s | locks/item=0.0000 | verified
+  rep 4/5:      21.55 M items/s | locks/item=0.0000 | verified
+  rep 5/5:      21.35 M items/s | locks/item=0.0000 | verified
+
+[payload=256B queue=mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (single-item): median=1788 ns | p99=9721 ns | p99.9=60385 ns | verified
+  rep 1/5:       4.06 M items/s | locks/item=2.0000 | verified
+  rep 2/5:       3.85 M items/s | locks/item=2.0000 | verified
+  rep 3/5:       3.91 M items/s | locks/item=2.0000 | verified
+  rep 4/5:       3.93 M items/s | locks/item=2.0000 | verified
+  rep 5/5:       4.05 M items/s | locks/item=2.0000 | verified
+
+[payload=256B queue=batched_mutex batch=1 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=1913 ns | p99=10172 ns | p99.9=95568 ns | verified
+  rep 1/5:       4.82 M items/s | locks/item=2.0470 | verified
+  rep 2/5:       5.23 M items/s | locks/item=2.0279 | verified
+  rep 3/5:       4.74 M items/s | locks/item=2.0501 | verified
+  rep 4/5:       4.80 M items/s | locks/item=2.0550 | verified
+  rep 5/5:       4.89 M items/s | locks/item=2.0331 | verified
+
+[payload=256B queue=batched_mutex batch=4 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=2475 ns | p99=16430 ns | p99.9=154929 ns | verified
+  rep 1/5:       7.75 M items/s | locks/item=0.5586 | verified
+  rep 2/5:       6.83 M items/s | locks/item=0.6086 | verified
+  rep 3/5:       7.83 M items/s | locks/item=0.5654 | verified
+  rep 4/5:       6.40 M items/s | locks/item=0.6003 | verified
+  rep 5/5:       7.28 M items/s | locks/item=0.5808 | verified
+
+[payload=256B queue=batched_mutex batch=16 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=10029 ns | p99=97621 ns | p99.9=467857 ns | verified
+  rep 1/5:      11.18 M items/s | locks/item=0.1454 | verified
+  rep 2/5:      10.00 M items/s | locks/item=0.1577 | verified
+  rep 3/5:      10.79 M items/s | locks/item=0.1443 | verified
+  rep 4/5:       9.94 M items/s | locks/item=0.1453 | verified
+  rep 5/5:      10.43 M items/s | locks/item=0.1432 | verified
+
+[payload=256B queue=batched_mutex batch=64 mode=unrestricted pcpu=auto ccpu=auto]
+  RT latency (full-batch): median=15536 ns | p99=57333 ns | p99.9=327370 ns | verified
+  rep 1/5:       9.48 M items/s | locks/item=0.0641 | verified
+  rep 2/5:       9.59 M items/s | locks/item=0.0526 | verified
+  rep 3/5:       8.29 M items/s | locks/item=0.0641 | verified
+  rep 4/5:       8.63 M items/s | locks/item=0.0498 | verified
+  rep 5/5:       8.58 M items/s | locks/item=0.0604 | verified
+--- unrestricted inv=2 end=2026-12-20T08:13:42+00:00 exit=0 ---

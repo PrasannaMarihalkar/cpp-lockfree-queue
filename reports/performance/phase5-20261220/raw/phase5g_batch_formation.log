@@ -1,0 +1,7 @@
+Phase 5 Benchmark | env=WSL2 | mode=unrestricted | items=5000000 | runs=5 | lat_samples=100000 | usable_cap=65535
+
+=== Phase 5G: Deterministic Paced Arrival Model (2 M items/s, 8 B, BatchedSPSCQueue) ===
+NOTE: Application-level arrival model, NOT pure queue-primitive latency.
+  immediate (B=1)            | occ= 1.00 | p50=   315 ns | p99= 15558 ns | p99.9=  48720 ns
+  batch=16 (no deadline)     | occ=16.00 | p50=  4858 ns | p99=343386 ns | p99.9= 423761 ns
+  batch=16 (flush 2000ns)    | occ= 5.18 | p50=  1329 ns | p99=349638 ns | p99.9= 429812 ns

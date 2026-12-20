@@ -1,60 +1,55 @@
-# Validation record
+# Validation Record
 
-Validation combines:
-1. **GitHub Actions CI on merged `main` (`e909e39`, PR #2)** — run `50596357594` (`push` to `main`) — Linux GCC (Debug/Release), Linux Clang (Debug/Release), Linux ASan+UBSan, Linux TSan, and Windows/MSVC (Release).
-2. **Prior local container validation (2026-12-20, before PR #2 review commits)** — included below for static-analysis context only; static analyzers were **not** re-run locally on `e909e39` or subsequent commits.
+Last updated: 2026-12-20
 
-## Hosted CI results (merged PR #2, `e909e39`)
+## Verified Hosted CI on `main` (`bc5b12a`, PR #3 merged)
 
-Run `50596357594`: https://github.com/PrasannaMarihalkar/cpp-lockfree-queue/actions/runs/50596357594
+Run [`50598167931`](https://github.com/PrasannaMarihalkar/cpp-lockfree-queue/actions/runs/50598167931) — **7 / 7 jobs PASS**:
 
-| Configuration | Result |
+| Job | Result |
 |---|---|
 | Linux / GCC (Debug & Release, `-Wall -Wextra -Wpedantic -Werror`) | PASS |
+| Linux / GCC Release — CMake package install (default & custom `CMAKE_INSTALL_INCLUDEDIR`) | PASS |
+| Linux / GCC Release — `queue_benchmark` CLI bounds validation | PASS |
 | Linux / Clang (Debug & Release, `-Wall -Wextra -Wpedantic -Werror`) | PASS |
 | Linux / AddressSanitizer + UndefinedBehaviorSanitizer | PASS |
 | Linux / ThreadSanitizer | PASS |
-| Linux / CMake package install (default & custom `CMAKE_INSTALL_INCLUDEDIR`) | PASS |
-| Windows / MSVC (Release, `/W4 /permissive-`, tests) | PASS |
+| Windows / MSVC (Release, `/W4 /permissive-`, tests + benchmark build & smoke test) | PASS |
 
-## Prior local container static analysis & environment
+*(Previous PR #2 merge `e909e39` passed CI run [`50596357594`](https://github.com/PrasannaMarihalkar/cpp-lockfree-queue/actions/runs/50596357594).)*
 
-The following checks were run earlier in a Linux x86_64 container (kernel `6.18.64`, AMD EPYC 7763 64-Core Processor, 5 visible hardware threads, GCC 14.2.0, Clang 17.0.0, CMake 3.31.1, C++17) on the pre-PR snapshot and were **not** re-run locally on HEAD `6fb7e2e`:
+## Prior Local Container Static Analysis (Pre-PR #2 Snapshot)
 
-| Check | Result (prior snapshot) |
-|---|---|
-| Clang Static Analyzer | PASS (no diagnostics on test translation unit) |
-| GCC `-fanalyzer` | Emits an allocator-ownership leak warning at the helper return path; not suppressed. ASan/UBSan runtime checks, including leak detection, pass. |
-| Throughput benchmark, item-sequence validation | PASS for both implementations |
-| Round-trip latency token validation | PASS for both implementations |
+Run earlier in an unpinned Linux x86_64 container (AMD EPYC 7763, 5 threads, GCC 14.2.0, Clang 17.0.0, CMake 3.31.1); **not** re-run locally on `bc5b12a`:
+- Clang Static Analyzer: PASS (no diagnostics on test translation unit).
+- GCC `-fanalyzer`: emitted an allocator-ownership leak warning at helper return path (not suppressed; runtime ASan/LSan checks pass).
 
-## Test suite (15 test cases)
-
-The test executable contains 15 test cases:
+## Production Test Suite (`tests/tests.cpp` — 16 test cases)
 
 1. Basic FIFO behavior.
 2. Full/empty boundaries and repeated wraparound.
-3. Minimum physical capacity (one usable slot).
+3. Minimum physical capacity (`Capacity = 2`, one usable slot).
 4. Concurrent 10-million-item ordered stress test.
 5. Concurrent capacity-2 stress test.
 6. Move-only and non-default-constructible element types.
-7. Destruction of queued elements when the queue is destroyed while quiescent.
+7. Destruction of queued elements when destroyed while quiescent.
 8. Throwing element construction does not publish a slot.
 9. Throwing output assignment does not advance the consumer index.
-10. Throwing move assignment after source mutation preserves the basic exception guarantee.
+10. Throwing move assignment after source mutation preserves basic guarantee.
 11. Randomized scheduling stress test (seeded `std::mt19937_64` yields).
-12. Concurrent non-trivial object lifetime tracking (atomic `alive`, `constructed`, `destroyed`).
-13. A full queue rejects an item without invoking its constructor.
+12. Concurrent non-trivial object lifetime tracking (atomic `alive`/`constructed`/`destroyed`).
+13. Full queue rejects an item without invoking its constructor.
 14. Oversized allocation request is rejected before allocation.
-15. Over-aligned element storage.
+15. Over-aligned element storage (`alignas(128)`).
+16. `MutexRingQueue` basics, wraparound, move-only, throwing ctor, destructor drain, and concurrent FIFO *(added in release preparation)*.
 
-## Benchmark snapshot
+## Local Release-Prep Validation (WSL2 Ubuntu 24.04.4, GCC 13.3.0)
 
-`benchmark_output.txt` records an illustrative unpinned container run with GCC 14.2 Release, 5,000,000 items, and five measured throughput repetitions. It is **not** a reproducible target-machine performance claim. Container scheduling, available CPU quota, host load, and virtualization can materially change the result. Re-run on the target hardware before citing any performance number.
+See `docs/RELEASE_AUDIT.md` and `reports/performance/README.md` for Phase 2–5 WSL2 results, ASan+UBSan, and TSan (`setarch x86_64 -R`; default-ASLR WSL2 kernel 6.6 exits `66` with `FATAL: ThreadSanitizer: unexpected memory mapping`). Note: `cmake`, `clang++`, and `perf` are not installed in the local WSL2 environment; CMake, Clang, and MSVC validation for the new release-prep commit runs on GitHub Actions CI after push.
 
-## Not verified
+## Not Verified
 
-- macOS or ARM64 execution.
-- Formal model checking or a proof of the C++ memory model implementation.
-- Production behavior with arbitrary user-defined types or application shutdown policies.
-- A benchmark on isolated physical cores.
+- Native bare-metal Linux benchmark timings and `perf` hardware counters.
+- macOS or ARM64 execution / AArch64 assembly.
+- Formal model checking (Relacy / CDSChecker) or mechanized memory-model proof.
+- Production behavior with arbitrary user-defined types or isolated physical cores.

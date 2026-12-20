@@ -1,0 +1,16 @@
+[PASS] basic FIFO
+[PASS] full/empty and wraparound
+[PASS] minimum capacity
+[PASS] concurrent 10M-item stress
+[PASS] concurrent capacity-2 stress
+[PASS] move-only and non-default-constructible types
+[PASS] destructor drains remaining elements
+[PASS] throwing construction
+[PASS] throwing output assignment
+[PASS] throwing move assignment after source mutation
+[PASS] randomized scheduling stress
+[PASS] concurrent non-trivial lifetime tracking
+[PASS] full queue does not construct rejected item
+[PASS] oversized allocation rejected
+[PASS] over-aligned type
+All tests passed.
