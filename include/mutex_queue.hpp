@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <type_traits>
@@ -18,6 +19,8 @@ class MutexRingQueue {
                   "Capacity must be a power of two");
 
 public:
+    MutexRingQueue() : slots_(std::make_unique<std::optional<T>[]>(Capacity)) {}
+
     static constexpr std::size_t capacity() noexcept { return Capacity - 1; }
 
     template <typename... Args>
@@ -55,7 +58,7 @@ private:
     }
 
     std::mutex mutex_;
-    std::optional<T> slots_[Capacity];
+    std::unique_ptr<std::optional<T>[]> slots_;
     std::size_t head_{0};
     std::size_t tail_{0};
 };
