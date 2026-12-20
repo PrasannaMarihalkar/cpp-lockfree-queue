@@ -29,8 +29,10 @@ constexpr std::size_t kLatencyIterations = 100'000;
 constexpr std::size_t kLatencyWarmupIterations = 10'000;
 
 struct ThreadJoiner {
+    std::atomic<bool>& stop;
     std::thread& thread;
     ~ThreadJoiner() noexcept {
+        stop.store(true, std::memory_order_release);
         if (thread.joinable()) {
             thread.join();
         }
@@ -79,7 +81,7 @@ ThroughputResult run_throughput(Queue& queue, std::size_t item_count) {
             ready.fetch_add(1, std::memory_order_release);
         }
     });
-    ThreadJoiner join_producer{producer};
+    ThreadJoiner join_producer{stop, producer};
 
     std::thread consumer([&] {
         try {
@@ -112,7 +114,7 @@ ThroughputResult run_throughput(Queue& queue, std::size_t item_count) {
             ready.fetch_add(1, std::memory_order_release);
         }
     });
-    ThreadJoiner join_consumer{consumer};
+    ThreadJoiner join_consumer{stop, consumer};
 
     while (ready.load(std::memory_order_acquire) < 2 &&
            !stop.load(std::memory_order_acquire)) {
@@ -216,7 +218,7 @@ bool benchmark_round_trip_latency(const char* label) {
             ready.fetch_add(1, std::memory_order_release);
         }
     });
-    ThreadJoiner join_responder{responder};
+    ThreadJoiner join_responder{stop, responder};
 
     while (ready.load(std::memory_order_acquire) < 1 &&
            !stop.load(std::memory_order_acquire)) {
