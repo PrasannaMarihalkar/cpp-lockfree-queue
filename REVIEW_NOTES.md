@@ -22,6 +22,6 @@
 
 ## Remaining external validation
 
-- Wait for the hosted Windows/MSVC CI job after the branch is pushed.
 - Run on ARM64 and macOS if those platforms are part of the intended support matrix.
-- Review the final Git diff before merging; this package has not been pushed to the remote repository.
+- Formal verification / model checking has not been performed.
+- Review the final Git diff before merging PR #2.
