@@ -143,7 +143,7 @@ taskset -c 2,4 ./build/queue_benchmark --items 20000000 --runs 7
 
 Choose two appropriate physical cores where possible; do not assume CPU IDs 2 and 4 are suitable on every machine. See [benchmark methodology](docs/BENCHMARKING.md).
 
-See [`VALIDATION.md`](VALIDATION.md) for the local compiler, sanitizer, test, and benchmark checks performed for this revision. The Windows CI job and other architectures still require execution on their respective hosted runners.
+See [`VALIDATION.md`](VALIDATION.md) for the verified CI matrix (Linux GCC/Clang Debug & Release, ASan+UBSan, TSan, and Windows/MSVC Release on merged PR #2 `e909e39`, CI run `50596357594`) and prior local container static-analysis notes. macOS, ARM64, and formal verification remain unverified.
 
 ## Scope and limitations
 
