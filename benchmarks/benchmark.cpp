@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <fstream>
 #include <cstdlib>
 #include <numeric>
@@ -27,9 +28,19 @@ constexpr std::size_t kDefaultRuns = 5;
 constexpr std::size_t kLatencyIterations = 100'000;
 constexpr std::size_t kLatencyWarmupIterations = 10'000;
 
+struct ThreadJoiner {
+    std::thread& thread;
+    ~ThreadJoiner() noexcept {
+        if (thread.joinable()) {
+            thread.join();
+        }
+    }
+};
+
 struct ThroughputResult {
     double items_per_second{};
     bool data_valid{true};
+    bool ok{true};
 };
 
 // The two worker threads are created before timing begins and rendezvous at a
@@ -39,57 +50,99 @@ template <typename Queue>
 ThroughputResult run_throughput(Queue& queue, std::size_t item_count) {
     std::atomic<unsigned> ready{0};
     std::atomic<bool> start{false};
+    std::atomic<bool> stop{false};
     std::atomic<bool> data_valid{true};
+    std::exception_ptr producer_error;
+    std::exception_ptr consumer_error;
     Clock::time_point finished{};
 
     std::thread producer([&] {
-        ready.fetch_add(1, std::memory_order_release);
-        while (!start.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
-        for (std::size_t value = 0; value < item_count; ++value) {
-            while (!queue.try_push(value)) {
+        try {
+            ready.fetch_add(1, std::memory_order_release);
+            while (!start.load(std::memory_order_acquire)) {
+                if (stop.load(std::memory_order_acquire)) {
+                    return;
+                }
                 std::this_thread::yield();
             }
+            for (std::size_t value = 0; value < item_count; ++value) {
+                while (!queue.try_push(value)) {
+                    if (stop.load(std::memory_order_acquire)) {
+                        return;
+                    }
+                    std::this_thread::yield();
+                }
+            }
+        } catch (...) {
+            producer_error = std::current_exception();
+            stop.store(true, std::memory_order_release);
+            ready.fetch_add(1, std::memory_order_release);
         }
     });
+    ThreadJoiner join_producer{producer};
 
     std::thread consumer([&] {
-        ready.fetch_add(1, std::memory_order_release);
-        while (!start.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
-        std::size_t expected = 0;
-        std::size_t value = 0;
-        while (expected < item_count) {
-            if (queue.try_pop(value)) {
-                if (value != expected) {
-                    data_valid.store(false, std::memory_order_relaxed);
+        try {
+            ready.fetch_add(1, std::memory_order_release);
+            while (!start.load(std::memory_order_acquire)) {
+                if (stop.load(std::memory_order_acquire)) {
+                    return;
                 }
-                ++expected;
-            } else {
                 std::this_thread::yield();
             }
+            std::size_t expected = 0;
+            std::size_t value = 0;
+            while (expected < item_count) {
+                if (queue.try_pop(value)) {
+                    if (value != expected) {
+                        data_valid.store(false, std::memory_order_relaxed);
+                    }
+                    ++expected;
+                } else {
+                    if (stop.load(std::memory_order_acquire)) {
+                        return;
+                    }
+                    std::this_thread::yield();
+                }
+            }
+            finished = Clock::now();
+        } catch (...) {
+            consumer_error = std::current_exception();
+            stop.store(true, std::memory_order_release);
+            ready.fetch_add(1, std::memory_order_release);
         }
-        finished = Clock::now();
     });
+    ThreadJoiner join_consumer{consumer};
 
-    while (ready.load(std::memory_order_acquire) != 2) {
+    while (ready.load(std::memory_order_acquire) < 2 &&
+           !stop.load(std::memory_order_acquire)) {
         std::this_thread::yield();
     }
     const auto started = Clock::now();
     start.store(true, std::memory_order_release);
 
-    producer.join();
-    consumer.join();
+    if (producer.joinable()) {
+        producer.join();
+    }
+    if (consumer.joinable()) {
+        consumer.join();
+    }
+
+    if (producer_error) {
+        std::rethrow_exception(producer_error);
+    }
+    if (consumer_error) {
+        std::rethrow_exception(consumer_error);
+    }
 
     const double seconds = std::chrono::duration<double>(finished - started).count();
     return {static_cast<double>(item_count) / seconds,
+            data_valid.load(std::memory_order_relaxed),
             data_valid.load(std::memory_order_relaxed)};
 }
 
 template <typename Queue>
-void benchmark_throughput(const char* label, std::size_t item_count,
+bool benchmark_throughput(const char* label, std::size_t item_count,
                           std::size_t runs) {
     // Warm-up is deliberately discarded.
     {
@@ -104,7 +157,7 @@ void benchmark_throughput(const char* label, std::size_t item_count,
         Queue queue;
         const auto result = run_throughput(queue, item_count);
         samples.push_back(result.items_per_second);
-        all_valid = all_valid && result.data_valid;
+        all_valid = all_valid && result.data_valid && result.ok;
     }
 
     std::sort(samples.begin(), samples.end());
@@ -114,6 +167,7 @@ void benchmark_throughput(const char* label, std::size_t item_count,
     std::printf("%-24s median %10.2f M items/s | mean %10.2f M items/s | data %s\n",
                 label, median / 1.0e6, mean / 1.0e6,
                 all_valid ? "verified" : "FAILED");
+    return all_valid;
 }
 
 long long percentile(const std::vector<long long>& sorted, double p) {
@@ -123,41 +177,75 @@ long long percentile(const std::vector<long long>& sorted, double p) {
 }
 
 template <typename Queue>
-void benchmark_round_trip_latency(const char* label) {
+bool benchmark_round_trip_latency(const char* label) {
     Queue outbound;
     Queue inbound;
     std::vector<long long> samples;
     samples.reserve(kLatencyIterations);
     std::atomic<unsigned> ready{0};
     std::atomic<bool> start{false};
+    std::atomic<bool> stop{false};
     std::atomic<bool> data_valid{true};
+    std::exception_ptr responder_error;
 
     std::thread responder([&] {
-        ready.fetch_add(1, std::memory_order_release);
-        while (!start.load(std::memory_order_acquire)) {
-            std::this_thread::yield();
-        }
-        std::uint64_t token = 0;
-        for (std::size_t i = 0; i < kLatencyWarmupIterations + kLatencyIterations; ++i) {
-            while (!outbound.try_pop(token)) {
+        try {
+            ready.fetch_add(1, std::memory_order_release);
+            while (!start.load(std::memory_order_acquire)) {
+                if (stop.load(std::memory_order_acquire)) {
+                    return;
+                }
+                std::this_thread::yield();
             }
-            while (!inbound.try_push(token)) {
+            std::uint64_t token = 0;
+            for (std::size_t i = 0; i < kLatencyWarmupIterations + kLatencyIterations; ++i) {
+                while (!outbound.try_pop(token)) {
+                    if (stop.load(std::memory_order_acquire)) {
+                        return;
+                    }
+                }
+                while (!inbound.try_push(token)) {
+                    if (stop.load(std::memory_order_acquire)) {
+                        return;
+                    }
+                }
             }
+        } catch (...) {
+            responder_error = std::current_exception();
+            stop.store(true, std::memory_order_release);
+            ready.fetch_add(1, std::memory_order_release);
         }
     });
+    ThreadJoiner join_responder{responder};
 
-    while (ready.load(std::memory_order_acquire) != 1) {
+    while (ready.load(std::memory_order_acquire) < 1 &&
+           !stop.load(std::memory_order_acquire)) {
         std::this_thread::yield();
     }
     start.store(true, std::memory_order_release);
 
     for (std::size_t i = 0; i < kLatencyWarmupIterations + kLatencyIterations; ++i) {
+        if (stop.load(std::memory_order_acquire)) {
+            break;
+        }
         const auto t0 = Clock::now();
         const auto token = static_cast<std::uint64_t>(i);
         while (!outbound.try_push(token)) {
+            if (stop.load(std::memory_order_acquire)) {
+                break;
+            }
+        }
+        if (stop.load(std::memory_order_acquire)) {
+            break;
         }
         std::uint64_t echoed = 0;
         while (!inbound.try_pop(echoed)) {
+            if (stop.load(std::memory_order_acquire)) {
+                break;
+            }
+        }
+        if (stop.load(std::memory_order_acquire)) {
+            break;
         }
         const auto t1 = Clock::now();
         if (echoed != token) {
@@ -168,15 +256,27 @@ void benchmark_round_trip_latency(const char* label) {
                 std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
         }
     }
-    responder.join();
+    if (responder.joinable()) {
+        responder.join();
+    }
+    if (responder_error) {
+        std::rethrow_exception(responder_error);
+    }
 
+    const bool valid = data_valid.load(std::memory_order_relaxed) &&
+                       samples.size() == kLatencyIterations;
     std::sort(samples.begin(), samples.end());
-    const double mean = std::accumulate(samples.begin(), samples.end(), 0.0) /
-                        static_cast<double>(samples.size());
+    const double mean = samples.empty()
+                            ? 0.0
+                            : std::accumulate(samples.begin(), samples.end(), 0.0) /
+                                  static_cast<double>(samples.size());
     std::printf("%-24s median %6lld ns | p99 %6lld ns | p99.9 %7lld ns | mean %7.1f ns | data %s\n",
-                label, percentile(samples, 0.50), percentile(samples, 0.99),
-                percentile(samples, 0.999), mean,
-                data_valid.load(std::memory_order_relaxed) ? "verified" : "FAILED");
+                label,
+                samples.empty() ? 0LL : percentile(samples, 0.50),
+                samples.empty() ? 0LL : percentile(samples, 0.99),
+                samples.empty() ? 0LL : percentile(samples, 0.999),
+                mean, valid ? "verified" : "FAILED");
+    return valid;
 }
 
 void print_build_info() {
@@ -257,15 +357,20 @@ int main(int argc, char** argv) {
     print_build_info();
     std::printf("Throughput: %zu items x %zu measured runs (+ warm-up), capacity %zu\n\n",
                 items, runs, kQueueCapacity - 1);
-    benchmark_throughput<lfq::SPSCQueue<std::size_t, kQueueCapacity>>(
-        "atomic SPSC ring", items, runs);
-    benchmark_throughput<lfq::MutexRingQueue<std::size_t, kQueueCapacity>>(
-        "bounded mutex ring", items, runs);
+    bool all_ok = true;
+    all_ok = benchmark_throughput<lfq::SPSCQueue<std::size_t, kQueueCapacity>>(
+                 "atomic SPSC ring", items, runs) &&
+             all_ok;
+    all_ok = benchmark_throughput<lfq::MutexRingQueue<std::size_t, kQueueCapacity>>(
+                 "bounded mutex ring", items, runs) &&
+             all_ok;
 
     std::puts("\nRound-trip latency (not one-way queue latency):");
-    benchmark_round_trip_latency<lfq::SPSCQueue<std::uint64_t, kLatencyCapacity>>(
-        "atomic SPSC ring");
-    benchmark_round_trip_latency<lfq::MutexRingQueue<std::uint64_t, kLatencyCapacity>>(
-        "bounded mutex ring");
-    return EXIT_SUCCESS;
+    all_ok = benchmark_round_trip_latency<lfq::SPSCQueue<std::uint64_t, kLatencyCapacity>>(
+                 "atomic SPSC ring") &&
+             all_ok;
+    all_ok = benchmark_round_trip_latency<lfq::MutexRingQueue<std::uint64_t, kLatencyCapacity>>(
+                 "bounded mutex ring") &&
+             all_ok;
+    return all_ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
