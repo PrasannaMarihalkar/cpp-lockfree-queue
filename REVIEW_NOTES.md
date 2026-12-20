@@ -1,29 +1,17 @@
-# Review notes for the hardening revision
+# Review Notes
 
-## Changes made
+## Production Hardening History
+- **PR #2 (`e909e39`, CI `50596357594`)**: Replaced raw `operator new[]` / aligned delete with `std::allocator<T>` + `max_size()` check + `std::launder`, added `try_emplace`, whole-cache-line `ProducerState`/`ConsumerState` separation, explicit basic exception guarantee docs, 15 unit/stress tests, bounded `MutexRingQueue` baseline, modernized CMake package export, and Linux/Windows CI matrix.
+- **PR #3 (`bc5b12a`, CI `50598167931`)**: Moved `MutexRingQueue` slot storage to heap-allocated `std::unique_ptr<std::optional<T>[]>` (preventing >1 MiB stack usage at `Capacity = 65536`), enabled Windows/MSVC benchmark build and PowerShell smoke test.
+- **Release preparation (`publication/portfolio-ready`)**: Synthesized four-reviewer audit (`docs/RELEASE_AUDIT.md`), added `QUEUE_BUILD_EXPERIMENTS` (default `OFF`), added `lfq::spsc_queue` ALIAS and `ARCH_INDEPENDENT` package version, added `MutexRingQueue` unit/concurrent tests, hardened `static_assert`s and `size_approx()` load order, enabled `UBSAN_OPTIONS=halt_on_error=1` in CI, fixed experimental benchmark bugs (`noexcept` on mutex lock, `std::addressof`, pin-error race, `% bs` wrap counter, CLI/CSV validation), redacted local paths/hostnames from research artifacts, and added complete engineering/research documentation.
 
-- Replaced direct `operator new[]` / aligned delete pairing with `std::allocator<T>` allocation and allocator-traits construction/destruction.
-- Added an allocator maximum-size check before requesting storage.
-- Separated all producer-owned and consumer-owned queue metadata into distinct aligned state blocks. The 64-byte interference size remains an explicit platform-tuning assumption.
-- Kept the acquire/release pairs for both slot publication and slot reclamation, and documented each direction.
-- Added `try_emplace()` and retained forwarding `try_push()`.
-- Documented throwing-constructor and throwing-output-assignment behavior instead of implying a stronger exception guarantee than the API can provide.
-- Added explicit requirements for non-throwing element destruction and quiescent queue destruction.
-- Added a bounded mutex ring baseline so both benchmark implementations have matching physical/usable capacity and fixed storage behavior.
-- Added sequence validation, start gates, warm-up, repeated throughput measurements, median/mean reporting, round-trip latency percentiles, and environment output.
-- Added GCC/Clang/MSVC CI jobs, separate ASan+UBSan and TSan jobs, and Dependabot updates for GitHub Actions.
-- Expanded tests to cover small-capacity wraparound, concurrent stress, move-only/non-default-constructible types, throwing construction/assignment, overflow rejection, full-queue behavior, and over-aligned types.
+## Deliberate Non-Goals
+- No MPSC or MPMC variant was added to the production API.
+- No formal verification claim is made.
+- WSL2 benchmark numbers are explicitly labelled virtualized and not generalized to bare-metal or ARM64 hardware.
 
-## Deliberate non-goals in this revision
-
-- No MPSC or MPMC variant was added. Those have different algorithms and progress guarantees and should be designed and verified as separate data structures, not added by weakening the SPSC ownership contract.
-- No claim of formal verification is made.
-- Benchmark results are environment-specific and must be rerun on target hardware before being quoted as performance claims.
-
-## Post-merge status and remaining external validation
-
-- PR #2 was merged into `main` at `e909e39` (post-merge CI run `50596357594` passed across Linux GCC/Clang Debug & Release, ASan+UBSan, TSan, and Windows/MSVC Release).
-- `MutexRingQueue` storage was moved from an embedded `std::optional<T> slots_[Capacity]` array to a heap-allocated `std::unique_ptr<std::optional<T>[]>` (single allocation at construction, zero per-operation allocation) to avoid large stack footprints when benchmarking large capacities on Windows.
-- Windows/MSVC benchmark build and smoke test are now enabled in CI.
-- Run on ARM64 and macOS if those platforms are part of the intended support matrix.
-- Formal verification / model checking has not been performed.
+## Remaining External Validation
+- Native bare-metal x86-64 Linux with `perf` hardware counters.
+- ARM64 and macOS runtime validation.
+- Formal model checking (Relacy / CDSChecker).
+- Remote CI execution on `publication/portfolio-ready` once pushed.

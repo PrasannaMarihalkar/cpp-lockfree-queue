@@ -9,19 +9,26 @@ Guidance for AI coding agents working in this repository.
 ## Directory Responsibilities
 - `include/spsc_queue.hpp` — Core SPSC ring buffer implementation and API contract.
 - `include/mutex_queue.hpp` — Bounded mutex-protected ring buffer baseline.
-- `tests/tests.cpp` — Automated unit, lifetime, exception, and concurrent stress tests.
+- `tests/tests.cpp` — Automated SPSC + MutexRingQueue unit, lifetime, exception, and concurrent stress tests.
 - `benchmarks/benchmark.cpp` — Throughput and round-trip latency benchmark suite.
-- `docs/` — Memory model proof (`MEMORY_MODEL.md`) and benchmark methodology (`BENCHMARKING.md`).
-- `.github/workflows/ci.yml` — Linux (GCC/Clang Debug/Release, ASan+UBSan, TSan) and Windows (MSVC) CI matrix.
+- `benchmarks/experiments/` — Research prototypes (NOT production API; never installed; opt-in via `-DQUEUE_BUILD_EXPERIMENTS=ON`).
+- `reports/performance/` — Audited WSL2 Phase 2–5 performance research artifacts and `SHA256SUMS.txt`.
+- `docs/` — Concurrency contract and memory-order explanation (`MEMORY_MODEL.md`), benchmark methodology (`BENCHMARKING.md`), deep dive (`PROJECT_DEEP_DIVE.md`), research index (`RESEARCH_INDEX.md`), and release audit (`RELEASE_AUDIT.md`).
+- `.github/workflows/ci.yml` — Linux (GCC/Clang Debug/Release, Experiments, ASan+UBSan, TSan) and Windows (MSVC Release + benchmark smoke test) CI matrix.
 
 ## Build, Test, and Sanitizer Commands
 ```bash
-# Release build and tests
+# Production Release build and tests
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 
-# ASan + UBSan (Linux / GCC or Clang)
+# Optional experimental targets
+cmake -S . -B build-experiments -DCMAKE_BUILD_TYPE=Release -DQUEUE_BUILD_EXPERIMENTS=ON
+cmake --build build-experiments --parallel
+ctest --test-dir build-experiments --output-on-failure
+
+# ASan + UBSan (Linux / GCC or Clang; UBSan halts on first error)
 cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DQUEUE_SANITIZER=address-undefined -DQUEUE_BUILD_BENCHMARKS=OFF
 cmake --build build-asan --parallel
 ctest --test-dir build-asan --output-on-failure
@@ -30,9 +37,6 @@ ctest --test-dir build-asan --output-on-failure
 cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DQUEUE_SANITIZER=thread -DQUEUE_BUILD_BENCHMARKS=OFF
 cmake --build build-tsan --parallel
 ctest --test-dir build-tsan --output-on-failure
-
-# Benchmarks
-./build/queue_benchmark
 ```
 
 ## Concurrency Invariants (Do Not Violate)

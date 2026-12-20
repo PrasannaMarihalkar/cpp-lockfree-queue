@@ -1,0 +1,17 @@
+--- unrestricted run 1 start: 2026-12-20T08:01:42+00:00 ---
+Compiler: GCC 13.3.0
+C++ standard: 201703
+Operating system: Linux
+CPU model:  Intel(R) Core(TM) Ultra 5 125H
+Hardware threads reported: 18
+Timing source: std::chrono::steady_clock
+Affinity: not set by this program (use taskset on Linux when appropriate)
+Throughput: 20000000 items x 7 measured runs (+ warm-up), capacity 65535
+
+atomic SPSC ring         median     442.76 M items/s | mean     448.99 M items/s | data verified
+bounded mutex ring       median       7.17 M items/s | mean       7.20 M items/s | data verified
+
+Round-trip latency (not one-way queue latency):
+atomic SPSC ring         median    302 ns | p99    427 ns | p99.9     842 ns | mean   402.2 ns | data verified
+bounded mutex ring       median   1476 ns | p99   4274 ns | p99.9   46686 ns | mean  1735.5 ns | data verified
+--- unrestricted run 1 end: 2026-12-20T08:02:02+00:00 exit=0 ---

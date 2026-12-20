@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="380.0" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Staged vs Direct Batch Mutex Throughput (64 B Payload, WSL2)</text>
+<text x="380.0" y="43" text-anchor="middle" font-size="11" fill="#555">Per-thread pinned (0,2), median of 15 reps (5M items x 5 x 3 inv), usable cap 65,535</text>
+<line x1="75" y1="348.0" x2="730" y2="348.0" stroke="#e5e7eb"/>
+<text x="67" y="352.0" text-anchor="end" font-size="11" fill="#444">0</text>
+<line x1="75" y1="303.9" x2="730" y2="303.9" stroke="#e5e7eb"/>
+<text x="67" y="307.9" text-anchor="end" font-size="11" fill="#444">10</text>
+<line x1="75" y1="259.9" x2="730" y2="259.9" stroke="#e5e7eb"/>
+<text x="67" y="263.9" text-anchor="end" font-size="11" fill="#444">20</text>
+<line x1="75" y1="215.8" x2="730" y2="215.8" stroke="#e5e7eb"/>
+<text x="67" y="219.8" text-anchor="end" font-size="11" fill="#444">30</text>
+<line x1="75" y1="171.8" x2="730" y2="171.8" stroke="#e5e7eb"/>
+<text x="67" y="175.8" text-anchor="end" font-size="11" fill="#444">40</text>
+<line x1="75" y1="127.7" x2="730" y2="127.7" stroke="#e5e7eb"/>
+<text x="67" y="131.7" text-anchor="end" font-size="11" fill="#444">50</text>
+<line x1="75" y1="83.7" x2="730" y2="83.7" stroke="#e5e7eb"/>
+<text x="67" y="87.7" text-anchor="end" font-size="11" fill="#444">60</text>
+<text x="18" y="203.0" transform="rotate(-90 18 203.0)" text-anchor="middle" font-size="12" fill="#222">Throughput (M items/s)</text>
+<line x1="75" y1="58" x2="75" y2="348" stroke="#333"/>
+<line x1="75" y1="348" x2="730" y2="348" stroke="#333"/>
+<line x1="75" y1="303.6" x2="730" y2="303.6" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,4"/>
+<text x="724" y="298.6" text-anchor="end" font-size="10" fill="#991b1b">MutexRingQueue (single): 10.08 M/s</text>
+<line x1="75" y1="120.1" x2="730" y2="120.1" stroke="#2563eb" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="724" y="115.1" text-anchor="end" font-size="10" fill="#1d4ed8">SPSCQueue (single): 51.73 M/s</text>
+<rect x="107.8" y="327.9" width="45.9" height="20.1" fill="#f59e0b"/>
+<text x="130.7" y="323.9" text-anchor="middle" font-size="10" fill="#222">4.6</text>
+<rect x="159.6" y="304.6" width="45.9" height="43.4" fill="#059669"/>
+<text x="182.5" y="300.6" text-anchor="middle" font-size="10" fill="#222">9.9</text>
+<text x="156.9" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 1</text>
+<rect x="271.5" y="314.4" width="45.9" height="33.6" fill="#f59e0b"/>
+<text x="294.4" y="310.4" text-anchor="middle" font-size="10" fill="#222">7.6</text>
+<rect x="323.4" y="230.6" width="45.9" height="117.4" fill="#059669"/>
+<text x="346.3" y="226.6" text-anchor="middle" font-size="10" fill="#222">26.6</text>
+<text x="320.6" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 4</text>
+<rect x="435.2" y="275.2" width="45.9" height="72.8" fill="#f59e0b"/>
+<text x="458.2" y="271.2" text-anchor="middle" font-size="10" fill="#222">16.5</text>
+<rect x="487.1" y="160.4" width="45.9" height="187.6" fill="#059669"/>
+<text x="510.0" y="156.4" text-anchor="middle" font-size="10" fill="#222">42.6</text>
+<text x="484.4" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 16</text>
+<rect x="599.0" y="238.9" width="45.9" height="109.1" fill="#f59e0b"/>
+<text x="621.9" y="234.9" text-anchor="middle" font-size="10" fill="#222">24.8</text>
+<rect x="650.9" y="106.3" width="45.9" height="241.7" fill="#059669"/>
+<text x="673.8" y="102.3" text-anchor="middle" font-size="10" fill="#222">54.9</text>
+<text x="648.1" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 64</text>
+<rect x="225" y="396" width="12" height="12" fill="#f59e0b"/>
+<text x="242" y="406" font-size="11" fill="#222">staged_mutex (Phase 3)</text>
+<rect x="415" y="396" width="12" height="12" fill="#059669"/>
+<text x="432" y="406" font-size="11" fill="#222">direct_mutex (Phase 4)</text>
+</svg>

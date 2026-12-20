@@ -1,0 +1,3 @@
+[PASS] DirectBatchMutexRingQueue wraparound/split/partial (8/64/256B)
+[PASS] DirectBatchMutexRingQueue concurrent stress (8/64/256B, B=1/4/16/64)
+All Phase 4 DirectBatchMutexRingQueue tests passed.

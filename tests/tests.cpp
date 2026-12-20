@@ -9,6 +9,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "mutex_queue.hpp"
 #include "spsc_queue.hpp"
 
 static_assert(!std::is_copy_constructible_v<lfq::SPSCQueue<int, 8>>);
@@ -472,6 +473,81 @@ void test_over_aligned_type() {
     CHECK(output.value == 55);
 }
 
+void test_mutex_ring_queue_basics_and_concurrent() {
+    // Minimum capacity, full/empty, wraparound
+    lfq::MutexRingQueue<int, 2> small;
+    int v = -1;
+    CHECK(small.capacity() == 1);
+    CHECK(!small.try_pop(v));
+    CHECK(small.try_push(10));
+    CHECK(!small.try_push(20));
+    CHECK(small.try_pop(v) && v == 10);
+    CHECK(!small.try_pop(v));
+
+    lfq::MutexRingQueue<int, 4> wrap;
+    for (int i = 0; i < 1000; ++i) {
+        CHECK(wrap.try_push(i));
+        CHECK(wrap.try_pop(v) && v == i);
+    }
+
+    // Move-only & non-default-constructible
+    lfq::MutexRingQueue<std::unique_ptr<int>, 4> ptr_q;
+    CHECK(ptr_q.try_push(std::make_unique<int>(77)));
+    std::unique_ptr<int> ptr_out;
+    CHECK(ptr_q.try_pop(ptr_out) && ptr_out && *ptr_out == 77);
+
+    // Throwing constructor leaves queue unchanged
+    MayThrowConstruction::should_throw = true;
+    lfq::MutexRingQueue<MayThrowConstruction, 4> throw_q;
+    bool threw = false;
+    try {
+        (void)throw_q.try_emplace(1);
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    CHECK(threw);
+    MayThrowConstruction::should_throw = false;
+    CHECK(throw_q.try_emplace(42));
+    MayThrowConstruction mout(0);
+    CHECK(throw_q.try_pop(mout) && mout.value == 42);
+
+    // Destructor drains live elements
+    Tracked::alive = 0;
+    {
+        lfq::MutexRingQueue<Tracked, 8> dq;
+        CHECK(dq.try_emplace(1));
+        CHECK(dq.try_emplace(2));
+        CHECK(Tracked::alive == 2);
+    }
+    CHECK(Tracked::alive == 0);
+
+    // Concurrent FIFO stress
+    constexpr std::size_t item_count = 100'000;
+    lfq::MutexRingQueue<std::size_t, 128> cq;
+    std::atomic<bool> failed{false};
+    std::thread producer([&] {
+        for (std::size_t i = 0; i < item_count; ++i) {
+            while (!cq.try_push(i)) {
+                std::this_thread::yield();
+            }
+        }
+    });
+    std::thread consumer([&] {
+        std::size_t out = 0;
+        for (std::size_t expected = 0; expected < item_count; ++expected) {
+            while (!cq.try_pop(out)) {
+                std::this_thread::yield();
+            }
+            if (out != expected) {
+                failed.store(true, std::memory_order_relaxed);
+            }
+        }
+    });
+    producer.join();
+    consumer.join();
+    CHECK(!failed.load(std::memory_order_relaxed));
+}
+
 int main() {
     test_basic_fifo();
     std::puts("[PASS] basic FIFO");
@@ -504,5 +580,7 @@ int main() {
     std::puts("[PASS] oversized allocation rejected");
     test_over_aligned_type();
     std::puts("[PASS] over-aligned type");
+    test_mutex_ring_queue_basics_and_concurrent();
+    std::puts("[PASS] MutexRingQueue basics, lifetime, exception, and concurrent FIFO");
     std::puts("All tests passed.");
 }

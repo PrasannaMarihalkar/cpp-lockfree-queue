@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="380.0" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Batched SPSC vs Direct Batched Mutex (64 B, WSL2)</text>
+<text x="380.0" y="43" text-anchor="middle" font-size="11" fill="#555">Per-thread pinned (0,2), median of 15 reps (5M items x 5 x 3 inv), usable cap 65,535</text>
+<line x1="78" y1="348.0" x2="730" y2="348.0" stroke="#e5e7eb"/>
+<text x="70" y="352.0" text-anchor="end" font-size="11" fill="#444">0</text>
+<line x1="78" y1="274.2" x2="730" y2="274.2" stroke="#e5e7eb"/>
+<text x="70" y="278.2" text-anchor="end" font-size="11" fill="#444">50</text>
+<line x1="78" y1="200.3" x2="730" y2="200.3" stroke="#e5e7eb"/>
+<text x="70" y="204.3" text-anchor="end" font-size="11" fill="#444">100</text>
+<line x1="78" y1="126.5" x2="730" y2="126.5" stroke="#e5e7eb"/>
+<text x="70" y="130.5" text-anchor="end" font-size="11" fill="#444">150</text>
+<text x="18" y="203.0" transform="rotate(-90 18 203.0)" text-anchor="middle" font-size="12" fill="#222">Throughput (M items/s)</text>
+<line x1="78" y1="58" x2="78" y2="348" stroke="#333"/>
+<line x1="78" y1="348" x2="730" y2="348" stroke="#333"/>
+<line x1="78" y1="268.7" x2="730" y2="268.7" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="724" y="262.7" text-anchor="end" font-size="10" fill="#1d4ed8">Single-item SPSCQueue: 53.68 M/s</text>
+<rect x="110.6" y="123.7" width="45.6" height="224.3" fill="#7c3aed"/>
+<text x="133.4" y="119.7" text-anchor="middle" font-size="10" fill="#222">151.9</text>
+<rect x="162.2" y="333.9" width="45.6" height="14.1" fill="#059669"/>
+<text x="185.1" y="329.9" text-anchor="middle" font-size="10" fill="#222">9.6</text>
+<text x="159.5" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 1</text>
+<rect x="273.6" y="107.6" width="45.6" height="240.4" fill="#7c3aed"/>
+<text x="296.4" y="103.6" text-anchor="middle" font-size="10" fill="#222">162.8</text>
+<rect x="325.2" y="307.6" width="45.6" height="40.4" fill="#059669"/>
+<text x="348.1" y="303.6" text-anchor="middle" font-size="10" fill="#222">27.4</text>
+<text x="322.5" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 4</text>
+<rect x="436.6" y="102.2" width="45.6" height="245.8" fill="#7c3aed"/>
+<text x="459.4" y="98.2" text-anchor="middle" font-size="10" fill="#222">166.4</text>
+<rect x="488.2" y="289.1" width="45.6" height="58.9" fill="#059669"/>
+<text x="511.1" y="285.1" text-anchor="middle" font-size="10" fill="#222">39.9</text>
+<text x="485.5" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 16</text>
+<rect x="599.6" y="110.4" width="45.6" height="237.6" fill="#7c3aed"/>
+<text x="622.4" y="106.4" text-anchor="middle" font-size="10" fill="#222">160.9</text>
+<rect x="651.2" y="275.8" width="45.6" height="72.2" fill="#059669"/>
+<text x="674.1" y="271.8" text-anchor="middle" font-size="10" fill="#222">48.9</text>
+<text x="648.5" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 64</text>
+<rect x="233" y="396" width="12" height="12" fill="#7c3aed"/>
+<text x="250" y="406" font-size="11" fill="#222">BatchedSPSCQueue</text>
+<rect x="413" y="396" width="12" height="12" fill="#059669"/>
+<text x="430" y="406" font-size="11" fill="#222">DirectBatchMutexRingQueue</text>
+</svg>

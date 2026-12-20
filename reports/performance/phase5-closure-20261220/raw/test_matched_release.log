@@ -1,0 +1,4 @@
+[PASS] MatchedLifetimeBatchedSPSCQueue min-cap & single-item wrappers
+[PASS] MatchedLifetimeBatchedSPSCQueue occupied/wrapped teardown lifetime
+[PASS] MatchedLifetimeBatchedSPSCQueue concurrent stress (8/64/256B, B=1/4/16/64)
+All MatchedLifetimeBatchedSPSCQueue tests passed.

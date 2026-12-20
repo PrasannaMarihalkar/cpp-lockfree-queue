@@ -1,159 +1,195 @@
 # C++17 Bounded SPSC Ring Buffer
 
 [![CI](https://github.com/PrasannaMarihalkar/cpp-lockfree-queue/actions/workflows/ci.yml/badge.svg)](https://github.com/PrasannaMarihalkar/cpp-lockfree-queue/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A header-only, bounded single-producer/single-consumer (SPSC) ring buffer implemented in C++17. The repository focuses on the details that make concurrent data structures difficult: publication and reclamation ordering, object lifetime in preallocated storage, cache-line separation, stress testing, and repeatable benchmarking.
+A header-only bounded SPSC ring buffer exploring concurrent publication, safe slot reclamation, allocator-managed object lifetime, and reproducible performance analysis.
 
-> **Concurrency contract:** exactly one thread may call `try_emplace()` / `try_push()` and exactly one other thread may call `try_pop()`. This is not an MPSC or MPMC queue. Stop and join both threads before destroying the queue.
+> **Concurrency contract:** Exactly one thread may call `try_emplace()` / `try_push()` and exactly one other thread may call `try_pop()`. This is **not** an MPSC or MPMC queue. Stop and join both threads before destroying the queue.
 
-## Highlights
+## Why This Project Exists
 
-- Fixed physical capacity with one sentinel slot (`usable capacity = Capacity - 1`).
-- Power-of-two capacity and mask-based index wraparound.
-- One allocation during construction; no queue-owned allocation on push/pop.
-- C++17 allocator-managed storage and explicit construction/destruction of live elements.
-- Acquire/release synchronization for publishing elements and reclaiming slots.
-- Producer-owned and consumer-owned state placed in separate aligned blocks.
-- Cached remote indices to reduce cross-core atomic loads.
-- Move-only and non-default-constructible element support.
-- Unit/stress tests, ASan/UBSan and TSan configurations, and a bounded mutex-ring comparison.
+Naive lock-free ring buffers often hide subtle defects: unaligned control fields causing false sharing, incorrect object lifetime in reused storage, missing `std::launder`, overclaimed `noexcept`/exception guarantees, or unfair benchmarks against allocating `std::queue` baselines. This repository treats a bounded SPSC ring (`lfq::SPSCQueue<T, Capacity>`) as a serious C++17 systems-engineering study—with strict ownership contracts, isolated tests, CI sanitizers across Linux and Windows, and audited performance experiments.
 
-## Repository layout
+## Key Engineering Features
 
-```text
-include/spsc_queue.hpp       Header-only SPSC queue
-include/mutex_queue.hpp      Bounded mutex-protected ring baseline
-tests/tests.cpp              Correctness, lifetime, exception, and stress tests
-benchmarks/benchmark.cpp     Throughput and round-trip latency benchmark
-docs/MEMORY_MODEL.md         Concurrency contract and memory-order explanation
-docs/BENCHMARKING.md         Benchmark methodology and interpretation
-.github/workflows/ci.yml     GCC, Clang, MSVC, ASan/UBSan, and TSan CI
-CMakeLists.txt               CMake build and sanitizer options
+- **Power-of-two fixed storage** with one sentinel slot (`usable capacity = Capacity - 1`) and bitmask wraparound.
+- **Zero hot-path allocation**: single `std::allocator<T>` allocation at construction (with `max_size()` overflow check).
+- **C++17 object lifetime**: explicit `allocator_traits::construct`, `std::launder`, move-assign, and `allocator_traits::destroy` (supports move-only, non-default-constructible, and over-aligned types).
+- **Acquire/release synchronization** for both slot publication (producer → consumer) and slot reclamation (consumer → producer), with relaxed self-index loads.
+- **Cache-line separation** (`alignas(64)` whole-cache-line `ProducerState` / `ConsumerState`) and **cached remote indices** to cut cross-core atomic loads on the common path.
+- **Bounded mutex-ring baseline** (`lfq::MutexRingQueue<T, Capacity>`) with matching usable capacity and fixed heap storage for fairer benchmarking.
+- **Installable CMake package** exporting `lfq::spsc_queue` (tested for both default and custom `CMAKE_INSTALL_INCLUDEDIR`).
+
+## Architecture & Data Flow
+
+```mermaid
+flowchart LR
+    P["Producer Thread\n(owns head, cached_tail)"] -->|"1. construct T at head\n2. head.store(next, release)"| R["Ring Storage (Capacity = 2^k)\n1 sentinel slot | usable = 2^k - 1"]
+    R -->|"3. head.load(acquire)\n4. move + destroy T at tail"| C["Consumer Thread\n(owns tail, cached_head)"]
+    C -.->|"5. tail.store(next, release)\n(producer acquire-loads tail when full)"| P
 ```
 
-## Requirements
+## Memory Model, Object Lifetime & Exception Guarantees
 
-- A C++17-capable compiler and standard library. The local validation matrix is recorded in [`VALIDATION.md`](VALIDATION.md).
-- CMake 3.16 or newer.
-- Threads support.
+- **Publication (producer → consumer):** `head_.store(next_head, memory_order_release)` follows element construction; the consumer's `head_.load(memory_order_acquire)` synchronizes with it so the live object happens-before consumer access.
+- **Reclamation (consumer → producer):** `tail_.store(next_tail, memory_order_release)` follows move-assignment and `destroy()`; the producer's `tail_.load(memory_order_acquire)` ensures reuse happens-after destruction.
+- **Exception guarantees:**
+  - `try_emplace()` / `try_push()`: **strong guarantee** — a throwing constructor leaves indices unchanged and the slot unpublished.
+  - `try_pop()`: **basic guarantee** — if output assignment throws, `tail` is not advanced and the slot stays constructed, but a throwing move assignment may have mutated the stored value.
+  - `~SPSCQueue()`: requires `std::is_nothrow_destructible_v<T>` and **quiescence** (both threads joined).
+- **Progress guarantee:** The index path contains no CAS or retry loops. Hardware lock-freedom of `std::atomic<std::size_t>` is platform-dependent — inspect `is_lock_free()` (which checks only the two index atomics, not user-provided `T` operations).
 
-No third-party libraries are required.
+See [`docs/MEMORY_MODEL.md`](docs/MEMORY_MODEL.md) and [`docs/PROJECT_DEEP_DIVE.md`](docs/PROJECT_DEEP_DIVE.md).
 
-## Build and test
+## Quick Start
 
+**Requirements:** C++17 compiler, CMake 3.16+, threads support. Zero third-party dependencies.
+
+### Linux / macOS
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
+./build/queue_benchmark --items 5000000 --runs 5
 ```
 
-Run the benchmark:
+### Windows (MSVC / PowerShell)
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+.\build\Release\queue_benchmark.exe --items 5000000 --runs 5
+```
 
+### Install & Consume via CMake
 ```bash
-./build/queue_benchmark
-./build/queue_benchmark --items 20000000 --runs 7
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/path/to/install
+cmake --install build
+```
+```cmake
+find_package(cpp_lockfree_queue REQUIRED)
+target_link_libraries(my_app PRIVATE lfq::spsc_queue)
 ```
 
-The default benchmark uses 5,000,000 items and 5 measured throughput repetitions, preceded by a discarded warm-up. Use a Release build for performance measurements.
-
-## Sanitizers
-
-AddressSanitizer + UndefinedBehaviorSanitizer:
-
+### Optional Experimental Research Targets
+Experimental prototypes are **disabled by default** and never installed:
 ```bash
-cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
-  -DQUEUE_SANITIZER=address-undefined -DQUEUE_BUILD_BENCHMARKS=OFF
-cmake --build build-asan --parallel
-ctest --test-dir build-asan --output-on-failure
+cmake -S . -B build-experiments -DCMAKE_BUILD_TYPE=Release -DQUEUE_BUILD_EXPERIMENTS=ON
+cmake --build build-experiments --parallel
+ctest --test-dir build-experiments --output-on-failure
 ```
 
-ThreadSanitizer (run separately from ASan):
-
-```bash
-cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug \
-  -DQUEUE_SANITIZER=thread -DQUEUE_BUILD_BENCHMARKS=OFF
-cmake --build build-tsan --parallel
-ctest --test-dir build-tsan --output-on-failure
-```
-
-Sanitizers are dynamic analysis tools, not proofs of correctness. In particular, a clean TSan run does not establish the absence of every possible concurrency bug.
-
-## Minimal example
+## Minimal Example (Bounded Shutdown)
 
 ```cpp
+#include <atomic>
 #include <cstddef>
-#include <iostream>
 #include <thread>
 
 #include "spsc_queue.hpp"
 
 int main() {
     lfq::SPSCQueue<std::size_t, 1024> queue;
+    std::atomic<bool> done{false};
+    constexpr std::size_t kCount = 10000;
 
     std::thread producer([&] {
-        for (std::size_t i = 0; i < 1000; ++i) {
+        for (std::size_t i = 0; i < kCount; ++i) {
             while (!queue.try_push(i)) {
-                // Apply backpressure or choose an application-specific policy.
+                std::this_thread::yield();
             }
         }
+        done.store(true, std::memory_order_release);
     });
 
+    std::size_t received = 0;
     std::thread consumer([&] {
         std::size_t value = 0;
-        std::size_t received = 0;
-        while (received < 1000) {
+        while (true) {
             if (queue.try_pop(value)) {
                 ++received;
+            } else if (done.load(std::memory_order_acquire)) {
+                break;
+            } else {
+                std::this_thread::yield();
             }
         }
     });
 
     producer.join();
-    consumer.join();
+    consumer.join();  // Quiescent before `queue` is destroyed.
+    return (received == kCount) ? 0 : 1;
 }
 ```
 
-The example joins both threads before `queue` is destroyed. Production systems should make their backpressure, shutdown, and error-propagation policies explicit rather than silently spinning forever.
-
-## API and guarantees
-
-| API | Behavior |
-|---|---|
-| `try_emplace(args...)` | Constructs at the write slot; returns `false` if full. A constructor exception is propagated without publishing the slot. |
-| `try_push(value)` | Forwarding convenience wrapper around `try_emplace`. |
-| `try_pop(out)` | Moves the front element into an existing output object; returns `false` if empty. |
-| `capacity()` | Usable capacity (`Capacity - 1`). |
-| `physical_capacity()` | Number of allocated slots (`Capacity`). |
-| `size_approx()` | Concurrently sampled hint only; never use it to decide whether push/pop succeeds. |
-| `is_lock_free()` | Reports whether both index atomics are lock-free on this platform. |
-
-`try_pop()` provides only the basic exception guarantee for a throwing output assignment: the queue does not advance its read index or destroy the slot, but a throwing move assignment may have modified the stored value. For latency-sensitive use, prefer an element type with non-throwing move assignment.
-
-The queue's bounded index algorithm does not contain an internal retry loop. The actual lock-free property of the atomic operations is implementation-dependent, and user-provided element operations are outside the queue's progress guarantee. See [the memory-model notes](docs/MEMORY_MODEL.md).
-
-## Benchmark interpretation
-
-The benchmark compares two bounded ring buffers with the same usable capacity and allocation model: the atomic SPSC queue and a mutex-protected ring. It verifies FIFO sequence values during the throughput run. Latency is a ping-pong round trip (producer -> responder -> producer), **not** one-way queue latency.
-
-Benchmark numbers depend on CPU model, operating system, scheduler behavior, compiler, build flags, power management, and CPU affinity. Run several times on the target machine and preserve the full environment details. On Linux, optional CPU pinning can be applied externally, for example:
+## Sanitizers
 
 ```bash
-taskset -c 2,4 ./build/queue_benchmark --items 20000000 --runs 7
+# AddressSanitizer + UndefinedBehaviorSanitizer (halt_on_error enabled in CMake)
+cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
+  -DQUEUE_SANITIZER=address-undefined -DQUEUE_BUILD_BENCHMARKS=OFF
+cmake --build build-asan --parallel
+ctest --test-dir build-asan --output-on-failure
+
+# ThreadSanitizer (run separately from ASan)
+cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug \
+  -DQUEUE_SANITIZER=thread -DQUEUE_BUILD_BENCHMARKS=OFF
+cmake --build build-tsan --parallel
+ctest --test-dir build-tsan --output-on-failure
 ```
 
-Choose two appropriate physical cores where possible; do not assume CPU IDs 2 and 4 are suitable on every machine. See [benchmark methodology](docs/BENCHMARKING.md).
+Sanitizers are dynamic checks, not formal proofs. On WSL2 kernel 6.6, GCC TSan may hit a high-entropy ASLR mapping error unless invoked with `setarch x86_64 -R` (documented in `VALIDATION.md`).
 
-See [`VALIDATION.md`](VALIDATION.md) for the verified CI matrix (Linux GCC/Clang Debug & Release, ASan+UBSan, TSan, and Windows/MSVC Release on merged PR #2 `e909e39`, CI run `50596357594`) and prior local container static-analysis notes. macOS, ARM64, and formal verification remain unverified.
+## Verified Research Findings (WSL2 — Not Bare-Metal)
 
-## Scope and limitations
+> **Environment:** All numbers below are measured in **WSL2 (Ubuntu 24.04.4 LTS, kernel `6.6.87.2-microsoft-standard-WSL2`, Microsoft Hypervisor)** on an Intel Core Ultra 5 125H host, compiled with **GCC 13.3.0 `-std=c++17 -O3 -DNDEBUG`**. They are **not** native bare-metal Linux or ARM64 results.
 
-- Strictly SPSC; using multiple producers or multiple consumers violates the contract.
-- Bounded; `try_push` reports full instead of allocating or blocking.
-- `try_pop` requires an existing assignable output object.
-- Destruction requires quiescence: no thread may be executing a queue operation.
-- The 64-byte interference-size constant is a conservative tuning assumption, not a universal hardware guarantee.
-- No fairness or scheduler-progress guarantee is made for application threads.
+### Phase 2 — Production `SPSCQueue` vs `MutexRingQueue` (`std::size_t`, 20M items × 7 runs × 3 invocations, usable cap `65,535`)
+- **Throughput (mean of 3 invocation medians, sample SD `n-1`):**
+  - Unrestricted: SPSC **536.40 M/s** (SD 82.68) vs Mutex **8.44 M/s** (SD 1.82) — **63.55×**
+  - `taskset -c 0,2`: SPSC **540.57 M/s** (SD 39.44) vs Mutex **8.73 M/s** (SD 1.25) — **61.90×**
+- **Round-trip latency (NOT one-way; 100k ping-pong iters, usable cap `1,023`):**
+  - `taskset -c 0,2` median: SPSC **288–295 ns** vs Mutex **1,424–1,536 ns**; **p99.9**: SPSC **706–931 ns** vs Mutex **41,494–69,007 ns**.
 
-## License
+### Phase 5 Closure — Fair Matched-Lifetime Batching (`per-thread` `pthread_setaffinity_np` CPUs `0,2`, 5M items × 5 runs × 3 invocations, usable cap `65,535`)
 
-MIT. See [LICENSE](LICENSE).
+| Payload | `prod spsc` | `matched B=1` | `matched B=4` | `matched B=16` | `matched B=64` | `B=64 / B=1` | `rel/item` (B=64) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 B | 438.13 M/s | 127.76 M/s | 260.93 M/s | 376.74 M/s | **483.93 M/s** | **3.79×** | `0.0337` |
+| 64 B | 19.42 M/s | 15.79 M/s | 21.94 M/s | 29.41 M/s | **35.51 M/s** | **2.25×** | `0.0312` |
+| 256 B | 15.08 M/s | 14.09 M/s | 17.27 M/s | 21.99 M/s | **22.22 M/s** | **1.58×** | `0.0313` |
+
+![Fair matched-lifetime comparison (64 B)](reports/performance/phase5-closure-20261220/charts/fair_comparison_64b.svg)
+
+Full audit qualifications (including mutex failed-lock undercounts, `% bs` fix, `std::vector<T> buf(1)` zero-fill regime, and x86-64 disassembly showing zero `mfence`/`lock` instructions) are in [`docs/RESEARCH_INDEX.md`](docs/RESEARCH_INDEX.md) and [`docs/RELEASE_AUDIT.md`](docs/RELEASE_AUDIT.md).
+
+## Repository Layout
+
+```text
+include/
+  spsc_queue.hpp          Production header-only SPSC ring buffer (lfq::SPSCQueue)
+  mutex_queue.hpp         Bounded mutex-ring baseline (lfq::MutexRingQueue)
+tests/
+  tests.cpp               Unit, lifetime, exception, stress, and MutexRingQueue tests
+benchmarks/
+  benchmark.cpp           Production throughput & round-trip latency benchmark
+  experiments/            Research prototypes (NOT production API; opt-in via CMake)
+reports/performance/      Curated Phase 2-5 WSL2 data, charts, disassembly, SHA256SUMS
+scripts/                  Reproducible benchmark runners (bash, Linux/WSL2)
+cmake/                    CMake package config template
+docs/                     Memory model, benchmarking, deep dive, audit, research index
+.github/workflows/ci.yml  Linux (GCC/Clang, ASan+UBSan, TSan, Experiments) & Windows MSVC
+```
+
+## Limitations
+
+- **Strictly SPSC**; multiple producers or consumers violate the contract (undefined behavior).
+- **Bounded capacity**; returns `false` when full instead of allocating or blocking.
+- **Quiescent destruction** required (no concurrent operations during `~SPSCQueue()`).
+- **64-byte interference constant** is a conservative platform assumption, not universal hardware alignment (e.g., 128-byte lines on Apple Silicon/POWER).
+- **Not verified:** native bare-metal Linux timing, `perf` hardware counters, ARM64 / macOS execution, and formal model checking (Relacy / CDSChecker).
+
+## Contributing & License
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Licensed under the **MIT License** ([`LICENSE`](LICENSE)).

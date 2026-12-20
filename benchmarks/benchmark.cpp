@@ -171,7 +171,10 @@ bool benchmark_throughput(const char* label, std::size_t item_count,
     }
 
     std::sort(samples.begin(), samples.end());
-    const double median = samples[samples.size() / 2];
+    const std::size_t n = samples.size();
+    const double median = (n % 2 == 0)
+                              ? (samples[n / 2 - 1] + samples[n / 2]) * 0.5
+                              : samples[n / 2];
     const double mean = std::accumulate(samples.begin(), samples.end(), 0.0) /
                         static_cast<double>(samples.size());
     std::printf("%-24s median %10.2f M items/s | mean %10.2f M items/s | data %s\n",

@@ -1,0 +1,5 @@
+Phase 5 Fair Benchmark | env=WSL2 | mode=per-thread | items=5000000 | runs=5 | usable_cap=65535
+
+=== Timestamp Instrumentation Overhead Study (8B Matched SPSC B=16, 2M items) ===
+  Uninstrumented throughput:   408.20 M items/s
+  Instrumented throughput:     210.90 M items/s (delta: -48.3%)

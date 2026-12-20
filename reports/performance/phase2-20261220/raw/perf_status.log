@@ -1,0 +1,4 @@
+perf: NOT FOUND in WSL2 Ubuntu 24.04.4 LTS (kernel 6.6.87.2-microsoft-standard-WSL2)
+perf_event_paranoid: 2
+No packages installed and no sudo/sysctl changes performed per experiment rules.
+Hardware performance counters are therefore marked UNAVAILABLE for this run.

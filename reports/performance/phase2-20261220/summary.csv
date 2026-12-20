@@ -1,0 +1,25 @@
+mode,cpuset,invocation,items_per_run,internal_runs,implementation,metric_group,median,mean,p99,p99_9,unit,data_status,source_log
+unrestricted,none,1,20000000,7,atomic SPSC ring,throughput,442.76,448.99,,,M items/s,verified,unrestricted_run1.log
+unrestricted,none,1,20000000,7,bounded mutex ring,throughput,7.17,7.20,,,M items/s,verified,unrestricted_run1.log
+unrestricted,none,1,100000,1,atomic SPSC ring,round_trip_latency,302,402.2,427,842,ns,verified,unrestricted_run1.log
+unrestricted,none,1,100000,1,bounded mutex ring,round_trip_latency,1476,1735.5,4274,46686,ns,verified,unrestricted_run1.log
+unrestricted,none,2,20000000,7,atomic SPSC ring,throughput,567.12,573.43,,,M items/s,verified,unrestricted_run2.log
+unrestricted,none,2,20000000,7,bounded mutex ring,throughput,7.62,7.61,,,M items/s,verified,unrestricted_run2.log
+unrestricted,none,2,100000,1,atomic SPSC ring,round_trip_latency,302,364.5,449,815,ns,verified,unrestricted_run2.log
+unrestricted,none,2,100000,1,bounded mutex ring,round_trip_latency,1493,1736.7,3128,38975,ns,verified,unrestricted_run2.log
+unrestricted,none,3,20000000,7,atomic SPSC ring,throughput,599.32,601.71,,,M items/s,verified,unrestricted_run3.log
+unrestricted,none,3,20000000,7,bounded mutex ring,throughput,10.53,10.60,,,M items/s,verified,unrestricted_run3.log
+unrestricted,none,3,100000,1,atomic SPSC ring,round_trip_latency,297,374.2,502,862,ns,verified,unrestricted_run3.log
+unrestricted,none,3,100000,1,bounded mutex ring,round_trip_latency,1536,1844.2,7835,64737,ns,verified,unrestricted_run3.log
+constrained,"0,2",1,20000000,7,atomic SPSC ring,throughput,577.45,571.63,,,M items/s,verified,constrained_0_2_run1.log
+constrained,"0,2",1,20000000,7,bounded mutex ring,throughput,9.17,9.15,,,M items/s,verified,constrained_0_2_run1.log
+constrained,"0,2",1,100000,1,atomic SPSC ring,round_trip_latency,288,336.3,466,931,ns,verified,constrained_0_2_run1.log
+constrained,"0,2",1,100000,1,bounded mutex ring,round_trip_latency,1449,1776.7,7442,41494,ns,verified,constrained_0_2_run1.log
+constrained,"0,2",2,20000000,7,atomic SPSC ring,throughput,498.99,483.64,,,M items/s,verified,constrained_0_2_run2.log
+constrained,"0,2",2,20000000,7,bounded mutex ring,throughput,9.71,9.70,,,M items/s,verified,constrained_0_2_run2.log
+constrained,"0,2",2,100000,1,atomic SPSC ring,round_trip_latency,288,343.0,443,744,ns,verified,constrained_0_2_run2.log
+constrained,"0,2",2,100000,1,bounded mutex ring,round_trip_latency,1424,1744.0,8817,52028,ns,verified,constrained_0_2_run2.log
+constrained,"0,2",3,20000000,7,atomic SPSC ring,throughput,545.26,536.21,,,M items/s,verified,constrained_0_2_run3.log
+constrained,"0,2",3,20000000,7,bounded mutex ring,throughput,7.32,7.32,,,M items/s,verified,constrained_0_2_run3.log
+constrained,"0,2",3,100000,1,atomic SPSC ring,round_trip_latency,295,322.8,372,706,ns,verified,constrained_0_2_run3.log
+constrained,"0,2",3,100000,1,bounded mutex ring,round_trip_latency,1536,1902.6,5008,69007,ns,verified,constrained_0_2_run3.log

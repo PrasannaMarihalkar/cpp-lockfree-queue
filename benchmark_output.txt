@@ -1,3 +1,8 @@
+# Illustrative unpinned Linux container snapshot (NOT a reproducible target-machine claim).
+# Recorded prior to commit cbf90a2 (MutexRingQueue heap storage) on commit 5c8e3e7.
+# Environment: AMD EPYC 7763 (5 visible threads), GCC 14.2.0 Release, C++17.
+# For audited WSL2 multi-invocation results, see reports/performance/ and docs/RESEARCH_INDEX.md.
+
 Compiler: GCC 14.2.0
 C++ standard: 201703
 Operating system: Linux

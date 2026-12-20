@@ -1,0 +1,5 @@
+ERROR: Consumer pin error: pthread_setaffinity_np(cpu=99) failed: Invalid argument
+Phase 3 Benchmark | env=WSL2 | mode=per-thread | items=100000 | runs=2 | lat_iters=5000 | usable_cap=65535
+Compiler: GCC 13.3.0 | C++: 201703
+
+[payload=8B queue=spsc batch=1 mode=per-thread pcpu=0 ccpu=99]

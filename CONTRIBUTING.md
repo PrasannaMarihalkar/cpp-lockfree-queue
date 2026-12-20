@@ -23,4 +23,6 @@ cmake --build build-asan --parallel
 ctest --test-dir build-asan --output-on-failure
 ```
 
+*(Note: `QUEUE_SANITIZER` flags are configured for GCC and Clang only; run `address-undefined` and `thread` separately.)*
+
 Keep changes small enough that reviewers can reason about the concurrency invariants.

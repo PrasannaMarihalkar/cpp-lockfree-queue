@@ -1,0 +1,22 @@
+Phase 5 Fair Benchmark | env=WSL2 | mode=per-thread | items=5000000 | runs=5 | usable_cap=65535
+
+=== Audited Phase 5G Batch-Formation Model (8B MatchedLifetimeBatchedSPSCQueue) ===
+Target arrival rate: 2.00 M items/s (500 ns nominal interval; busy-wait, no sleep)
+
+  [immediate (B=1)]
+    actual_rate=2.10 M/s (target 2.00) | occ=1.00 | deadline_flushes=0/20000
+    arrival_jitter: p50=52 p99=403664 p99.9=468157 max=474977 ns
+    batch_form:     p50=0 p99=0 max=0 ns
+    e2e_residence:  p50=722859 p99=2403607 p99.9=2470551 max=2477288 ns
+
+  [batch=16 (no deadline)]
+    actual_rate=2.04 M/s (target 2.00) | occ=16.00 | deadline_flushes=0/1250
+    arrival_jitter: p50=50 p99=251176 p99.9=326631 max=334693 ns
+    batch_form:     p50=7494 p99=7537 max=341976 ns
+    e2e_residence:  p50=4766 p99=324600 p99.9=383592 max=392203 ns
+
+  [batch=16 (flush 2000ns)]
+    actual_rate=2.02 M/s (target 2.00) | occ=5.15 | deadline_flushes=3848/3885
+    arrival_jitter: p50=59 p99=28320 p99.9=98656 max=106746 ns
+    batch_form:     p50=2122 p99=2920 max=38991 ns
+    e2e_residence:  p50=1381 p99=122301 p99.9=143900 max=154059 ns

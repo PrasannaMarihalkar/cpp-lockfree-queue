@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="380.0" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Staged vs Direct Batch Mutex Throughput (256 B Payload, WSL2)</text>
+<text x="380.0" y="43" text-anchor="middle" font-size="11" fill="#555">Per-thread pinned (0,2), median of 15 reps (5M items x 5 x 3 inv), usable cap 65,535</text>
+<line x1="75" y1="348.0" x2="730" y2="348.0" stroke="#e5e7eb"/>
+<text x="67" y="352.0" text-anchor="end" font-size="11" fill="#444">0</text>
+<line x1="75" y1="291.1" x2="730" y2="291.1" stroke="#e5e7eb"/>
+<text x="67" y="295.1" text-anchor="end" font-size="11" fill="#444">5</text>
+<line x1="75" y1="234.3" x2="730" y2="234.3" stroke="#e5e7eb"/>
+<text x="67" y="238.3" text-anchor="end" font-size="11" fill="#444">10</text>
+<line x1="75" y1="177.4" x2="730" y2="177.4" stroke="#e5e7eb"/>
+<text x="67" y="181.4" text-anchor="end" font-size="11" fill="#444">15</text>
+<line x1="75" y1="120.6" x2="730" y2="120.6" stroke="#e5e7eb"/>
+<text x="67" y="124.6" text-anchor="end" font-size="11" fill="#444">20</text>
+<line x1="75" y1="63.7" x2="730" y2="63.7" stroke="#e5e7eb"/>
+<text x="67" y="67.7" text-anchor="end" font-size="11" fill="#444">25</text>
+<text x="18" y="203.0" transform="rotate(-90 18 203.0)" text-anchor="middle" font-size="12" fill="#222">Throughput (M items/s)</text>
+<line x1="75" y1="58" x2="75" y2="348" stroke="#333"/>
+<line x1="75" y1="348" x2="730" y2="348" stroke="#333"/>
+<line x1="75" y1="278.6" x2="730" y2="278.6" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,4"/>
+<text x="724" y="273.6" text-anchor="end" font-size="10" fill="#991b1b">MutexRingQueue (single): 6.11 M/s</text>
+<line x1="75" y1="106.3" x2="730" y2="106.3" stroke="#2563eb" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="724" y="101.3" text-anchor="end" font-size="10" fill="#1d4ed8">SPSCQueue (single): 21.25 M/s</text>
+<rect x="107.8" y="295.2" width="45.9" height="52.8" fill="#f59e0b"/>
+<text x="130.7" y="291.2" text-anchor="middle" font-size="10" fill="#222">4.6</text>
+<rect x="159.6" y="276.2" width="45.9" height="71.8" fill="#059669"/>
+<text x="182.5" y="272.2" text-anchor="middle" font-size="10" fill="#222">6.3</text>
+<text x="156.9" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 1</text>
+<rect x="271.5" y="274.8" width="45.9" height="73.2" fill="#f59e0b"/>
+<text x="294.4" y="270.8" text-anchor="middle" font-size="10" fill="#222">6.4</text>
+<rect x="323.4" y="204.2" width="45.9" height="143.8" fill="#059669"/>
+<text x="346.3" y="200.2" text-anchor="middle" font-size="10" fill="#222">12.6</text>
+<text x="320.6" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 4</text>
+<rect x="435.2" y="230.3" width="45.9" height="117.7" fill="#f59e0b"/>
+<text x="458.2" y="226.3" text-anchor="middle" font-size="10" fill="#222">10.4</text>
+<rect x="487.1" y="191.0" width="45.9" height="157.0" fill="#059669"/>
+<text x="510.0" y="187.0" text-anchor="middle" font-size="10" fill="#222">13.8</text>
+<text x="484.4" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 16</text>
+<rect x="599.0" y="244.1" width="45.9" height="103.9" fill="#f59e0b"/>
+<text x="621.9" y="240.1" text-anchor="middle" font-size="10" fill="#222">9.1</text>
+<rect x="650.9" y="150.4" width="45.9" height="197.6" fill="#059669"/>
+<text x="673.8" y="146.4" text-anchor="middle" font-size="10" fill="#222">17.4</text>
+<text x="648.1" y="370" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">Batch 64</text>
+<rect x="225" y="396" width="12" height="12" fill="#f59e0b"/>
+<text x="242" y="406" font-size="11" fill="#222">staged_mutex (Phase 3)</text>
+<rect x="415" y="396" width="12" height="12" fill="#059669"/>
+<text x="432" y="406" font-size="11" fill="#222">direct_mutex (Phase 4)</text>
+</svg>

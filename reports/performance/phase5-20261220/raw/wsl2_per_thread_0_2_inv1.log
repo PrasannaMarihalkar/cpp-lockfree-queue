@@ -1,0 +1,237 @@
+--- per-thread (0,2) inv=1 start=2026-12-20T09:45:57+00:00 ---
+Phase 5 Benchmark | env=WSL2 | mode=per-thread | items=5000000 | runs=5 | lat_samples=100000 | usable_cap=65535
+
+[payload=8B queue=spsc batch=1 mode=per-thread]
+  rep 1/5:     354.87 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:     592.43 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:     432.72 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:     491.59 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:     411.39 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=8B queue=batched_spsc batch=1 mode=per-thread]
+  svc_med=35 ns | item_res p50=61305 p99=188730 p99.9=196618 ns
+  rep 1/5:      82.65 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:     101.01 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:     118.01 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:     112.56 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:     133.72 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=8B queue=batched_spsc batch=4 mode=per-thread]
+  svc_med=41 ns | item_res p50=307929 p99=456321 p99.9=457601 ns
+  rep 1/5:     139.45 M/s | release/item=0.5059 | occ=4.00 | partials=0 | verified
+  rep 2/5:     144.63 M/s | release/item=0.5073 | occ=4.00 | partials=0 | verified
+  rep 3/5:     145.30 M/s | release/item=0.5077 | occ=4.00 | partials=2 | verified
+  rep 4/5:     150.88 M/s | release/item=0.5062 | occ=4.00 | partials=0 | verified
+  rep 5/5:     157.02 M/s | release/item=0.5072 | occ=4.00 | partials=0 | verified
+
+[payload=8B queue=batched_spsc batch=16 mode=per-thread]
+  svc_med=42 ns | item_res p50=737025 p99=848680 p99.9=849891 ns
+  rep 1/5:     173.89 M/s | release/item=0.1343 | occ=16.00 | partials=2 | verified
+  rep 2/5:     194.54 M/s | release/item=0.1333 | occ=16.00 | partials=0 | verified
+  rep 3/5:     184.78 M/s | release/item=0.1342 | occ=16.00 | partials=0 | verified
+  rep 4/5:     194.24 M/s | release/item=0.1336 | occ=16.00 | partials=0 | verified
+  rep 5/5:     190.95 M/s | release/item=0.1336 | occ=16.00 | partials=2 | verified
+
+[payload=8B queue=batched_spsc batch=64 mode=per-thread]
+  svc_med=50 ns | item_res p50=412453 p99=589184 p99.9=591032 ns
+  rep 1/5:     196.30 M/s | release/item=0.0406 | occ=64.00 | partials=2 | verified
+  rep 2/5:     188.69 M/s | release/item=0.0419 | occ=64.00 | partials=1 | verified
+  rep 3/5:     211.16 M/s | release/item=0.0419 | occ=64.00 | partials=0 | verified
+  rep 4/5:     221.25 M/s | release/item=0.0410 | occ=64.00 | partials=0 | verified
+  rep 5/5:     195.42 M/s | release/item=0.0421 | occ=64.00 | partials=0 | verified
+
+[payload=8B queue=mutex batch=1 mode=per-thread]
+  rep 1/5:       6.92 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:       7.40 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:       7.37 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:       7.23 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:       7.53 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=8B queue=direct_mutex batch=1 mode=per-thread]
+  svc_med=59 ns | item_res p50=4142248 p99=7055919 p99.9=7109855 ns
+  rep 1/5:       7.18 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:       7.24 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:       7.20 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:       7.12 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:       7.10 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=8B queue=direct_mutex batch=4 mode=per-thread]
+  svc_med=145 ns | item_res p50=1252916 p99=2589964 p99.9=2628836 ns
+  rep 1/5:      22.84 M/s | mutex_lock/item=0.5012 | occ=4.00 | partials=0 | verified
+  rep 2/5:      22.97 M/s | mutex_lock/item=0.5010 | occ=4.00 | partials=0 | verified
+  rep 3/5:      22.32 M/s | mutex_lock/item=0.5011 | occ=4.00 | partials=0 | verified
+  rep 4/5:      22.28 M/s | mutex_lock/item=0.5008 | occ=4.00 | partials=0 | verified
+  rep 5/5:      21.80 M/s | mutex_lock/item=0.5008 | occ=4.00 | partials=0 | verified
+
+[payload=8B queue=direct_mutex batch=16 mode=per-thread]
+  svc_med=62 ns | item_res p50=581763 p99=727081 p99.9=732861 ns
+  rep 1/5:      52.73 M/s | mutex_lock/item=0.1280 | occ=16.00 | partials=2 | verified
+  rep 2/5:      50.74 M/s | mutex_lock/item=0.1280 | occ=16.00 | partials=0 | verified
+  rep 3/5:      49.25 M/s | mutex_lock/item=0.1280 | occ=16.00 | partials=4 | verified
+  rep 4/5:      50.78 M/s | mutex_lock/item=0.1281 | occ=16.00 | partials=0 | verified
+  rep 5/5:      50.18 M/s | mutex_lock/item=0.1283 | occ=16.00 | partials=0 | verified
+
+[payload=8B queue=direct_mutex batch=64 mode=per-thread]
+  svc_med=73 ns | item_res p50=369898 p99=477242 p99.9=478551 ns
+  rep 1/5:      76.47 M/s | mutex_lock/item=0.0339 | occ=64.00 | partials=2 | verified
+  rep 2/5:      79.70 M/s | mutex_lock/item=0.0333 | occ=64.00 | partials=0 | verified
+  rep 3/5:      82.04 M/s | mutex_lock/item=0.0335 | occ=64.00 | partials=0 | verified
+  rep 4/5:      84.96 M/s | mutex_lock/item=0.0345 | occ=64.00 | partials=0 | verified
+  rep 5/5:      73.33 M/s | mutex_lock/item=0.0334 | occ=64.00 | partials=1 | verified
+
+[payload=64B queue=spsc batch=1 mode=per-thread]
+  rep 1/5:      50.61 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:      60.51 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:      52.71 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:      51.19 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:      55.93 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=64B queue=batched_spsc batch=1 mode=per-thread]
+  svc_med=31 ns | item_res p50=963416 p99=1192005 p99.9=1193903 ns
+  rep 1/5:     151.92 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:     123.34 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:     124.40 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:     139.48 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:     127.08 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=64B queue=batched_spsc batch=4 mode=per-thread]
+  svc_med=42 ns | item_res p50=657 p99=196776 p99.9=203907 ns
+  rep 1/5:     147.00 M/s | release/item=0.5029 | occ=4.00 | partials=0 | verified
+  rep 2/5:     162.79 M/s | release/item=0.5022 | occ=4.00 | partials=0 | verified
+  rep 3/5:     159.08 M/s | release/item=0.5017 | occ=4.00 | partials=0 | verified
+  rep 4/5:     101.22 M/s | release/item=0.5017 | occ=4.00 | partials=0 | verified
+  rep 5/5:     169.58 M/s | release/item=0.5019 | occ=4.00 | partials=0 | verified
+
+[payload=64B queue=batched_spsc batch=16 mode=per-thread]
+  svc_med=58 ns | item_res p50=1077 p99=102197 p99.9=108862 ns
+  rep 1/5:     132.49 M/s | release/item=0.1329 | occ=16.00 | partials=0 | verified
+  rep 2/5:     153.98 M/s | release/item=0.1307 | occ=16.00 | partials=0 | verified
+  rep 3/5:     170.70 M/s | release/item=0.1288 | occ=16.00 | partials=0 | verified
+  rep 4/5:     158.08 M/s | release/item=0.1310 | occ=16.00 | partials=0 | verified
+  rep 5/5:     164.28 M/s | release/item=0.1296 | occ=16.00 | partials=0 | verified
+
+[payload=64B queue=batched_spsc batch=64 mode=per-thread]
+  svc_med=244 ns | item_res p50=3969 p99=427877 p99.9=438501 ns
+  rep 1/5:     148.26 M/s | release/item=0.0377 | occ=64.00 | partials=0 | verified
+  rep 2/5:     144.08 M/s | release/item=0.0382 | occ=64.00 | partials=0 | verified
+  rep 3/5:     151.19 M/s | release/item=0.0382 | occ=64.00 | partials=0 | verified
+  rep 4/5:     160.87 M/s | release/item=0.0391 | occ=64.00 | partials=0 | verified
+  rep 5/5:     159.32 M/s | release/item=0.0376 | occ=64.00 | partials=0 | verified
+
+[payload=64B queue=mutex batch=1 mode=per-thread]
+  rep 1/5:       6.50 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:       6.70 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:       6.90 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:       5.88 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:       6.90 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=64B queue=direct_mutex batch=1 mode=per-thread]
+  svc_med=60 ns | item_res p50=545778 p99=1773638 p99.9=1832438 ns
+  rep 1/5:       6.61 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:       6.79 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:       6.66 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:       6.70 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:       6.90 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=64B queue=direct_mutex batch=4 mode=per-thread]
+  svc_med=64 ns | item_res p50=6289 p99=378430 p99.9=415082 ns
+  rep 1/5:      20.26 M/s | mutex_lock/item=0.5007 | occ=4.00 | partials=0 | verified
+  rep 2/5:      20.36 M/s | mutex_lock/item=0.5001 | occ=4.00 | partials=0 | verified
+  rep 3/5:      18.97 M/s | mutex_lock/item=0.5004 | occ=4.00 | partials=0 | verified
+  rep 4/5:      20.63 M/s | mutex_lock/item=0.5005 | occ=4.00 | partials=0 | verified
+  rep 5/5:      20.42 M/s | mutex_lock/item=0.5006 | occ=4.00 | partials=0 | verified
+
+[payload=64B queue=direct_mutex batch=16 mode=per-thread]
+  svc_med=97 ns | item_res p50=4809 p99=787843 p99.9=902661 ns
+  rep 1/5:      34.66 M/s | mutex_lock/item=0.1263 | occ=16.00 | partials=0 | verified
+  rep 2/5:      33.57 M/s | mutex_lock/item=0.1265 | occ=16.00 | partials=2 | verified
+  rep 3/5:      35.66 M/s | mutex_lock/item=0.1261 | occ=16.00 | partials=2 | verified
+  rep 4/5:      37.19 M/s | mutex_lock/item=0.1263 | occ=16.00 | partials=2 | verified
+  rep 5/5:      38.92 M/s | mutex_lock/item=0.1261 | occ=16.00 | partials=2 | verified
+
+[payload=64B queue=direct_mutex batch=64 mode=per-thread]
+  svc_med=230 ns | item_res p50=139211 p99=950130 p99.9=966491 ns
+  rep 1/5:      45.38 M/s | mutex_lock/item=0.0322 | occ=64.00 | partials=2 | verified
+  rep 2/5:      50.23 M/s | mutex_lock/item=0.0322 | occ=64.00 | partials=0 | verified
+  rep 3/5:      48.16 M/s | mutex_lock/item=0.0322 | occ=64.00 | partials=0 | verified
+  rep 4/5:      43.82 M/s | mutex_lock/item=0.0319 | occ=64.00 | partials=4 | verified
+  rep 5/5:      40.48 M/s | mutex_lock/item=0.0320 | occ=64.00 | partials=0 | verified
+
+[payload=256B queue=spsc batch=1 mode=per-thread]
+  rep 1/5:      19.21 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:      18.72 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:      20.17 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:      20.27 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:      20.20 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=256B queue=batched_spsc batch=1 mode=per-thread]
+  svc_med=40 ns | item_res p50=1007 p99=253542 p99.9=301096 ns
+  rep 1/5:      35.18 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:      34.35 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:      32.24 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:      34.62 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:      29.40 M/s | release/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=256B queue=batched_spsc batch=4 mode=per-thread]
+  svc_med=113 ns | item_res p50=3139 p99=58439 p99.9=70767 ns
+  rep 1/5:      38.32 M/s | release/item=0.5000 | occ=4.00 | partials=0 | verified
+  rep 2/5:      40.98 M/s | release/item=0.5028 | occ=4.00 | partials=0 | verified
+  rep 3/5:      41.36 M/s | release/item=0.5024 | occ=4.00 | partials=0 | verified
+  rep 4/5:      41.77 M/s | release/item=0.5081 | occ=4.00 | partials=0 | verified
+  rep 5/5:      43.25 M/s | release/item=0.5010 | occ=4.00 | partials=0 | verified
+
+[payload=256B queue=batched_spsc batch=16 mode=per-thread]
+  svc_med=454 ns | item_res p50=2612 p99=1891809 p99.9=1985001 ns
+  rep 1/5:      33.23 M/s | release/item=0.1283 | occ=16.00 | partials=0 | verified
+  rep 2/5:      29.46 M/s | release/item=0.1264 | occ=16.00 | partials=0 | verified
+  rep 3/5:      34.01 M/s | release/item=0.1266 | occ=16.00 | partials=0 | verified
+  rep 4/5:      28.82 M/s | release/item=0.1268 | occ=16.00 | partials=0 | verified
+  rep 5/5:      28.84 M/s | release/item=0.1250 | occ=16.00 | partials=0 | verified
+
+[payload=256B queue=batched_spsc batch=64 mode=per-thread]
+  svc_med=1276 ns | item_res p50=5720 p99=28082 p99.9=37595 ns
+  rep 1/5:      38.89 M/s | release/item=0.0322 | occ=64.00 | partials=0 | verified
+  rep 2/5:      44.73 M/s | release/item=0.0335 | occ=64.00 | partials=0 | verified
+  rep 3/5:      44.68 M/s | release/item=0.0330 | occ=64.00 | partials=0 | verified
+  rep 4/5:      34.21 M/s | release/item=0.0312 | occ=64.00 | partials=0 | verified
+  rep 5/5:      33.09 M/s | release/item=0.0312 | occ=64.00 | partials=0 | verified
+
+[payload=256B queue=mutex batch=1 mode=per-thread]
+  rep 1/5:       5.02 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:       5.01 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:       4.89 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:       5.00 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:       5.29 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=256B queue=direct_mutex batch=1 mode=per-thread]
+  svc_med=65 ns | item_res p50=1220799 p99=2589949 p99.9=2731200 ns
+  rep 1/5:       5.84 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 2/5:       5.88 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 3/5:       5.88 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 4/5:       6.19 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+  rep 5/5:       6.14 M/s | mutex_lock/item=2.0000 | occ=1.00 | partials=0 | verified
+
+[payload=256B queue=direct_mutex batch=4 mode=per-thread]
+  svc_med=123 ns | item_res p50=44307 p99=693069 p99.9=742286 ns
+  rep 1/5:      11.55 M/s | mutex_lock/item=0.5000 | occ=4.00 | partials=0 | verified
+  rep 2/5:      10.83 M/s | mutex_lock/item=0.5000 | occ=4.00 | partials=0 | verified
+  rep 3/5:      10.60 M/s | mutex_lock/item=0.5000 | occ=4.00 | partials=0 | verified
+  rep 4/5:      12.39 M/s | mutex_lock/item=0.5000 | occ=4.00 | partials=0 | verified
+  rep 5/5:      12.66 M/s | mutex_lock/item=0.5000 | occ=4.00 | partials=0 | verified
+
+[payload=256B queue=direct_mutex batch=16 mode=per-thread]
+  svc_med=510 ns | item_res p50=991026 p99=1293670 p99.9=1318128 ns
+  rep 1/5:      12.95 M/s | mutex_lock/item=0.1256 | occ=16.00 | partials=0 | verified
+  rep 2/5:      13.05 M/s | mutex_lock/item=0.1255 | occ=16.00 | partials=0 | verified
+  rep 3/5:      12.20 M/s | mutex_lock/item=0.1255 | occ=16.00 | partials=0 | verified
+  rep 4/5:      13.55 M/s | mutex_lock/item=0.1253 | occ=16.00 | partials=0 | verified
+  rep 5/5:      12.52 M/s | mutex_lock/item=0.1255 | occ=16.00 | partials=0 | verified
+
+[payload=256B queue=direct_mutex batch=64 mode=per-thread]
+  svc_med=1406 ns | item_res p50=308137 p99=2088215 p99.9=2153546 ns
+  rep 1/5:      17.63 M/s | mutex_lock/item=0.0315 | occ=64.00 | partials=0 | verified
+  rep 2/5:      18.19 M/s | mutex_lock/item=0.0315 | occ=64.00 | partials=0 | verified
+  rep 3/5:      16.98 M/s | mutex_lock/item=0.0315 | occ=64.00 | partials=0 | verified
+  rep 4/5:      16.70 M/s | mutex_lock/item=0.0315 | occ=64.00 | partials=0 | verified
+  rep 5/5:      17.21 M/s | mutex_lock/item=0.0315 | occ=64.00 | partials=0 | verified
+--- per-thread (0,2) inv=1 end=2026-12-20T09:46:39+00:00 exit=0 ---

@@ -17,6 +17,14 @@ class MutexRingQueue {
     static_assert(Capacity >= 2, "Capacity must be at least 2");
     static_assert((Capacity & (Capacity - 1)) == 0,
                   "Capacity must be a power of two");
+    static_assert(std::is_object_v<T> && !std::is_array_v<T>,
+                  "T must be a non-array object type");
+    static_assert(std::is_same_v<T, std::remove_cv_t<T>>,
+                  "T must be cv-unqualified");
+    static_assert(!std::is_abstract_v<T>,
+                  "T must not be an abstract type");
+    static_assert(std::is_nothrow_destructible_v<T>,
+                  "T must have a non-throwing destructor");
 
 public:
     MutexRingQueue() : slots_(std::make_unique<std::optional<T>[]>(Capacity)) {}
@@ -35,7 +43,8 @@ public:
         return true;
     }
 
-    template <typename U>
+    template <typename U,
+              typename = std::enable_if_t<std::is_constructible_v<T, U&&>>>
     bool try_push(U&& value) {
         return try_emplace(std::forward<U>(value));
     }

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="420" viewBox="0 0 780 420" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="390.0" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Fair Matched-Lifetime Comparison (8 B Payload, WSL2)</text>
+<text x="390.0" y="43" text-anchor="middle" font-size="11" fill="#555">Identical payload gen &amp; validation, per-thread (0,2), median of 15 reps (5M x 5 x 3 inv)</text>
+<line x1="78" y1="348.0" x2="750" y2="348.0" stroke="#e5e7eb"/>
+<text x="70" y="352.0" text-anchor="end" font-size="11" fill="#444">0</text>
+<line x1="78" y1="309.7" x2="750" y2="309.7" stroke="#e5e7eb"/>
+<text x="70" y="313.7" text-anchor="end" font-size="11" fill="#444">100</text>
+<line x1="78" y1="271.4" x2="750" y2="271.4" stroke="#e5e7eb"/>
+<text x="70" y="275.4" text-anchor="end" font-size="11" fill="#444">200</text>
+<line x1="78" y1="233.1" x2="750" y2="233.1" stroke="#e5e7eb"/>
+<text x="70" y="237.1" text-anchor="end" font-size="11" fill="#444">300</text>
+<line x1="78" y1="194.9" x2="750" y2="194.9" stroke="#e5e7eb"/>
+<text x="70" y="198.9" text-anchor="end" font-size="11" fill="#444">400</text>
+<line x1="78" y1="156.6" x2="750" y2="156.6" stroke="#e5e7eb"/>
+<text x="70" y="160.6" text-anchor="end" font-size="11" fill="#444">500</text>
+<line x1="78" y1="118.3" x2="750" y2="118.3" stroke="#e5e7eb"/>
+<text x="70" y="122.3" text-anchor="end" font-size="11" fill="#444">600</text>
+<line x1="78" y1="80.0" x2="750" y2="80.0" stroke="#e5e7eb"/>
+<text x="70" y="84.0" text-anchor="end" font-size="11" fill="#444">700</text>
+<text x="18" y="203.0" transform="rotate(-90 18 203.0)" text-anchor="middle" font-size="12" fill="#222">Throughput (M items/s)</text>
+<line x1="78" y1="58" x2="78" y2="348" stroke="#333"/>
+<line x1="78" y1="348" x2="750" y2="348" stroke="#333"/>
+<rect x="96.2" y="180.3" width="59.5" height="167.7" fill="#1d4ed8"/>
+<text x="126.0" y="175.3" text-anchor="middle" font-size="10" fill="#111">438.1</text>
+<text x="126.0" y="368" text-anchor="middle" font-size="10" fill="#333">prod SPSC</text>
+<rect x="192.2" y="299.1" width="59.5" height="48.9" fill="#60a5fa"/>
+<text x="222.0" y="294.1" text-anchor="middle" font-size="10" fill="#111">127.8</text>
+<text x="222.0" y="368" text-anchor="middle" font-size="10" fill="#333">match B=1</text>
+<rect x="288.2" y="248.1" width="59.5" height="99.9" fill="#3b82f6"/>
+<text x="318.0" y="243.1" text-anchor="middle" font-size="10" fill="#111">260.9</text>
+<text x="318.0" y="368" text-anchor="middle" font-size="10" fill="#333">match B=4</text>
+<rect x="384.2" y="203.8" width="59.5" height="144.2" fill="#2563eb"/>
+<text x="414.0" y="198.8" text-anchor="middle" font-size="10" fill="#111">376.7</text>
+<text x="414.0" y="368" text-anchor="middle" font-size="10" fill="#333">match B=16</text>
+<rect x="480.2" y="162.7" width="59.5" height="185.3" fill="#1e3a8a"/>
+<text x="510.0" y="157.7" text-anchor="middle" font-size="10" fill="#111">483.9</text>
+<text x="510.0" y="368" text-anchor="middle" font-size="10" fill="#333">match B=64</text>
+<rect x="576.2" y="102.2" width="59.5" height="245.8" fill="#7c3aed"/>
+<text x="606.0" y="97.2" text-anchor="middle" font-size="10" fill="#111">642.0</text>
+<text x="606.0" y="368" text-anchor="middle" font-size="10" fill="#333">pre B=64</text>
+<rect x="672.2" y="288.2" width="59.5" height="59.8" fill="#059669"/>
+<text x="702.0" y="283.2" text-anchor="middle" font-size="10" fill="#111">156.2</text>
+<text x="702.0" y="368" text-anchor="middle" font-size="10" fill="#333">dmtx B=64</text>
+</svg>
