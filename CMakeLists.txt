@@ -53,5 +53,29 @@ if(QUEUE_BUILD_BENCHMARKS)
     queue_enable_warnings(queue_benchmark)
 endif()
 
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+install(TARGETS spsc_queue
+        EXPORT cpp_lockfree_queueTargets)
 install(FILES include/spsc_queue.hpp include/mutex_queue.hpp
-        DESTINATION include/lfq)
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT cpp_lockfree_queueTargets
+        FILE cpp_lockfree_queueTargets.cmake
+        NAMESPACE lfq::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cpp_lockfree_queue)
+
+configure_package_config_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/cpp_lockfree_queueConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/cpp_lockfree_queueConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cpp_lockfree_queue)
+
+write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/cpp_lockfree_queueConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion)
+
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/cpp_lockfree_queueConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/cpp_lockfree_queueConfigVersion.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cpp_lockfree_queue)
