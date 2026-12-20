@@ -1,41 +1,63 @@
-// mutex_queue.hpp
-//
-// Baseline competitor: a std::queue<T> guarded by a std::mutex.
-// This is what 90% of codebases reach for by default, and it's the thing
-// you're benchmarking against to prove the lock-free version's value.
-//
-// Don't strawman this — give it a fair shot: no unnecessary copies, no
-// silly sleep-based polling, just a clean mutex + condition_variable-free
-// busy-poll-on-empty (matching the SPSC queue's try_pop semantics so the
-// comparison is apples-to-apples on *throughput/latency under contention*,
-// not "lock-free queue vs a queue that blocks via OS scheduler").
-
 #pragma once
 
+#include <cstddef>
 #include <mutex>
-#include <queue>
+#include <optional>
+#include <type_traits>
+#include <utility>
 
 namespace lfq {
 
-template <typename T>
-class MutexQueue {
+// Bounded mutex-protected ring buffer used as a closer benchmark baseline to
+// SPSCQueue: same physical/usable capacity and no per-operation allocation.
+// Unlike SPSCQueue, this class safely serializes multiple producers/consumers.
+template <typename T, std::size_t Capacity>
+class MutexRingQueue {
+    static_assert(Capacity >= 2, "Capacity must be at least 2");
+    static_assert((Capacity & (Capacity - 1)) == 0,
+                  "Capacity must be a power of two");
+
 public:
-    void push(T item) {
+    static constexpr std::size_t capacity() noexcept { return Capacity - 1; }
+
+    template <typename... Args>
+    bool try_emplace(Args&&... args) {
         std::lock_guard<std::mutex> lock(mutex_);
-        queue_.push(std::move(item));
+        const std::size_t next_head = increment(head_);
+        if (next_head == tail_) {
+            return false;
+        }
+        slots_[head_].emplace(std::forward<Args>(args)...);
+        head_ = next_head;
+        return true;
+    }
+
+    template <typename U>
+    bool try_push(U&& value) {
+        return try_emplace(std::forward<U>(value));
     }
 
     bool try_pop(T& out) {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (queue_.empty()) return false;
-        out = std::move(queue_.front());
-        queue_.pop();
+        if (tail_ == head_) {
+            return false;
+        }
+        out = std::move(*slots_[tail_]);
+        slots_[tail_].reset();
+        tail_ = increment(tail_);
         return true;
     }
 
 private:
+    static constexpr std::size_t kMask = Capacity - 1;
+    static constexpr std::size_t increment(std::size_t index) noexcept {
+        return (index + 1) & kMask;
+    }
+
     std::mutex mutex_;
-    std::queue<T> queue_;
+    std::optional<T> slots_[Capacity];
+    std::size_t head_{0};
+    std::size_t tail_{0};
 };
 
 }  // namespace lfq

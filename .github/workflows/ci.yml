@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'portfolio/**']
+    branches: [main, "hardening/**", "feature/**"]
   pull_request:
     branches: [main]
 
@@ -10,21 +10,94 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  linux:
+    name: Linux / ${{ matrix.compiler }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        build_type: [Debug, Release]
     steps:
-      - uses: actions/checkout@v4
-      - name: Build & test Release (-DNDEBUG)
+      - uses: actions/checkout@v7
+      - name: Install Clang
+        if: matrix.compiler == 'clang++'
+        run: sudo apt-get update && sudo apt-get install -y clang
+      - name: Configure
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Verify CMake package install (default and custom includedir)
+        if: matrix.compiler == 'g++' && matrix.build_type == 'Release'
         run: |
-          mkdir -p build-rel && cd build-rel
-          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror" ..
-          make -j$(nproc)
-          ctest --output-on-failure
-      - name: Build & test ASan + UBSan
+          set -euo pipefail
+          for incdir in include custom_include; do
+            prefix="$RUNNER_TEMP/install-$incdir"
+            cbuild="$RUNNER_TEMP/consumer-build-$incdir"
+            csrc="$RUNNER_TEMP/consumer-src-$incdir"
+            rm -rf "$prefix" "$cbuild" "$csrc"
+            cmake -S . -B "$RUNNER_TEMP/pkg-build-$incdir" \
+              -DCMAKE_INSTALL_PREFIX="$prefix" \
+              -DCMAKE_INSTALL_INCLUDEDIR="$incdir" \
+              -DQUEUE_BUILD_BENCHMARKS=OFF
+            cmake --install "$RUNNER_TEMP/pkg-build-$incdir"
+            mkdir -p "$csrc"
+            cat > "$csrc/CMakeLists.txt" <<'EOF'
+          cmake_minimum_required(VERSION 3.16)
+          project(consumer LANGUAGES CXX)
+          find_package(cpp_lockfree_queue REQUIRED)
+          add_executable(consumer main.cpp)
+          target_link_libraries(consumer PRIVATE lfq::spsc_queue)
+          EOF
+            cat > "$csrc/main.cpp" <<'EOF'
+          #include <spsc_queue.hpp>
+          int main() {
+              lfq::SPSCQueue<int, 4> q;
+              int out = 0;
+              return (q.try_push(42) && q.try_pop(out) && out == 42) ? 0 : 1;
+          }
+          EOF
+            cmake -S "$csrc" -B "$cbuild" -DCMAKE_PREFIX_PATH="$prefix"
+            cmake --build "$cbuild"
+            "$cbuild/consumer"
+          done
+      - name: Verify benchmark CLI validation
+        if: matrix.compiler == 'g++' && matrix.build_type == 'Release'
         run: |
-          g++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Iinclude tests/tests.cpp -pthread -o tests_asan
-          ./tests_asan
-      - name: Build & test ThreadSanitizer
-        run: |
-          g++ -std=c++17 -O2 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=thread -fno-omit-frame-pointer -Iinclude tests/tests.cpp -pthread -o tests_tsan
-          ./tests_tsan
+          ./build/queue_benchmark --help
+          ! ./build/queue_benchmark --items 0
+          ! ./build/queue_benchmark --items 999999999999
+          ! ./build/queue_benchmark --runs 0
+          ! ./build/queue_benchmark --runs 101
+
+  sanitizers:
+    name: Linux / ${{ matrix.sanitizer }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address-undefined, thread]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DQUEUE_SANITIZER=${{ matrix.sanitizer }} -DQUEUE_BUILD_BENCHMARKS=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  windows:
+    name: Windows / MSVC
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DQUEUE_BUILD_BENCHMARKS=OFF
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure

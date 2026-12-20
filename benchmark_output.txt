@@ -1,19 +1,15 @@
-=== Throughput benchmark (20000000 items, 65536 capacity) ===
-[lock-free SPSC    ] throughput:    375905481 items/sec  (0.053 sec for 20000000 items)
-[mutex queue       ] throughput:      7841078 items/sec  (2.551 sec for 20000000 items)
+Compiler: GCC 14.2.0
+C++ standard: 201703
+Operating system: Linux
+CPU model:  AMD EPYC 7763 64-Core Processor
+Hardware threads reported: 5
+Timing source: std::chrono::steady_clock
+Affinity: not set by this program (use taskset on Linux when appropriate)
+Throughput: 5000000 items x 5 measured runs (+ warm-up), capacity 65535
 
-[SPSC ping-pong latency, round-trip, 200000 iters]
-  min:       247 ns
-  mean:      386 ns
-  median:    325 ns
-  p99:       425 ns
-  p99.9:    5819 ns
-  max:    1712926 ns
+atomic SPSC ring         median     387.68 M items/s | mean     395.43 M items/s | data verified
+bounded mutex ring       median      10.32 M items/s | mean      10.42 M items/s | data verified
 
-[Mutex ping-pong latency, round-trip, 200000 iters]
-  min:       412 ns
-  mean:     1812 ns
-  median:   1521 ns
-  p99:      8153 ns
-  p99.9:   55282 ns
-  max:    1222383 ns
+Round-trip latency (not one-way queue latency):
+atomic SPSC ring         median    281 ns | p99    301 ns | p99.9     901 ns | mean   310.8 ns | data verified
+bounded mutex ring       median    932 ns | p99   1473 ns | p99.9   65392 ns | mean  1129.0 ns | data verified
