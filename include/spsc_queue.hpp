@@ -1,172 +1,167 @@
-// spsc_queue.hpp
-//
-// A single-producer single-consumer (SPSC) lock-free ring buffer.
-//
-// WHY THIS DESIGN (read this before the interview, not after):
-//
-// 1. SPSC is the *easiest* lock-free structure to reason about because there
-//    is no contention on the same atomic from two writers. Exactly one
-//    thread ever writes `head_`, exactly one thread ever writes `tail_`.
-//    This means we never need compare_exchange / CAS loops — that's an
-//    MPMC problem. If an interviewer asks "why not CAS here", the answer
-//    is: CAS solves the problem of multiple threads racing to update the
-//    same atomic. We don't have that problem, so a CAS loop here would be
-//    pessimistic and wrong design intuition.
-//
-// 2. Cache-line padding (false sharing): head_ is written only by the
-//    producer, tail_ is written only by the consumer, but they're each
-//    READ by the *other* thread. If head_ and tail_ live on the same
-//    64-byte cache line, every time the producer updates head_, MESI
-//    forces an invalidation of that cache line for the consumer's core
-//    too — even though the consumer doesn't care about head_'s exact
-//    value (it just reads it). This is "false sharing" and it's the
-//    single biggest perf killer in naive SPSC queues. We pad each atomic
-//    to its own cache line (alignas(64), commonly hardware_destructive_
-//    interference_size on platforms that define it).
-//
-// 3. Memory ordering: we don't need seq_cst (the default, and the most
-//    expensive). We need:
-//      - release on the write that publishes new data (producer storing
-//        into the buffer slot, then publishing head_)
-//      - acquire on the read that consumes it (consumer loading head_,
-//        then reading the buffer slot)
-//    This release/acquire pair establishes a happens-before edge: if the
-//    consumer sees the new head_ value, it is GUARANTEED to also see the
-//    data the producer wrote into the slot before publishing head_. This
-//    is the crux of lock-free correctness and the #1 thing interviewers
-//    probe with "walk me through your memory ordering."
-//
-// 4. Capacity is a power of two so we can mask instead of modulo (`& mask_`
-//    instead of `% capacity_`). Cheap, predictable, no branch.
-//
-// 5. We cache the producer's last-seen tail_ (and vice versa) to avoid
-//    re-reading the other thread's atomic on every single push/pop. This
-//    is the classic "cached index" optimization seen in Disruptor-style
-//    queues — it cuts cross-core traffic dramatically because most of the
-//    time the queue isn't actually full/empty, so we don't need a fresh
-//    cross-core read to know that.
-
 #pragma once
 
 #include <atomic>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <new>
-#include <stdexcept>
 #include <type_traits>
+#include <utility>
 
 namespace lfq {
 
-inline constexpr std::size_t kCacheLineSize = 64;
+// A conservative default for common desktop/server CPUs. This is a tuning
+// assumption, not a universally guaranteed hardware cache-line size.
+inline constexpr std::size_t kDestructiveInterferenceSize = 64;
 
-// SPSCQueue<T, Capacity>
-//   - Capacity MUST be a power of two (enforced via static_assert).
-//   - Fixed-size, pre-allocated storage (no dynamic allocation on the hot
-//     path — important, because malloc/free are themselves lock-protected
-//     and would silently reintroduce blocking into a "lock-free" queue).
-//   - Single producer calls try_push(). Single consumer calls try_pop().
-//     Calling push from two threads, or pop from two threads, is undefined
-//     behavior — this class does NOT protect against that. That's the
-//     deal you make for SPSC's speed.
+// Bounded single-producer/single-consumer ring buffer.
+//
+// Contract:
+//   * Exactly one thread may call try_emplace()/try_push().
+//   * Exactly one other thread may call try_pop().
+//   * The queue must outlive both threads; stop/join them before destruction.
+//   * Capacity is the physical slot count. One slot is reserved to distinguish
+//     full from empty, so usable capacity is Capacity - 1.
+//   * The queue allocates once during construction and never allocates on its
+//     push/pop hot paths.
+//
+// Progress:
+//   The queue-side algorithm performs a bounded number of atomic operations
+//   per call and contains no retry loop. Whether the atomics are lock-free is
+//   implementation-dependent; inspect is_lock_free() on the target platform.
+//   User-provided T construction/assignment/destruction is outside the queue's
+//   progress guarantee. Do not describe arbitrary T operations as wait-free.
 template <typename T, std::size_t Capacity>
 class SPSCQueue {
     static_assert(Capacity >= 2, "Capacity must be at least 2");
     static_assert((Capacity & (Capacity - 1)) == 0,
-                  "Capacity must be a power of two (for fast index masking)");
-    static_assert(std::is_nothrow_move_constructible_v<T> ||
-                      std::is_nothrow_copy_constructible_v<T>,
-                  "T should be nothrow movable/copyable for a queue meant "
-                  "to be used on a hot path");
-    static_assert(std::is_move_assignable_v<T> || std::is_copy_assignable_v<T>,
-                  "T must be move- or copy-assignable for try_pop");
+                  "Capacity must be a power of two");
+    static_assert(std::is_object_v<T> && !std::is_array_v<T>,
+                  "T must be a non-array object type");
+    static_assert(std::is_nothrow_destructible_v<T>,
+                  "T must have a non-throwing destructor");
+
+    using Allocator = std::allocator<T>;
+    using AllocatorTraits = std::allocator_traits<Allocator>;
+
+    struct alignas(kDestructiveInterferenceSize) ProducerState {
+        std::atomic<std::size_t> head{0};
+        std::size_t cached_tail{0};
+    };
+
+    struct alignas(kDestructiveInterferenceSize) ConsumerState {
+        std::atomic<std::size_t> tail{0};
+        std::size_t cached_head{0};
+    };
+
+    static_assert(sizeof(ProducerState) % kDestructiveInterferenceSize == 0,
+                  "Producer state must occupy whole assumed cache lines");
+    static_assert(sizeof(ConsumerState) % kDestructiveInterferenceSize == 0,
+                  "Consumer state must occupy whole assumed cache lines");
 
 public:
-    SPSCQueue() : buffer_(static_cast<T*>(::operator new[](sizeof(T) * Capacity, std::align_val_t(alignof(T))))) {}
+    static constexpr std::size_t physical_capacity() noexcept { return Capacity; }
+    static constexpr std::size_t capacity() noexcept { return Capacity - 1; }
+
+    SPSCQueue() : storage_(allocate_storage(allocator_)) {}
 
     ~SPSCQueue() noexcept {
-        // Drain any constructed-but-unpopped elements directly without constructing T tmp.
-        std::size_t tail = tail_.load(std::memory_order_relaxed);
-        const std::size_t head = head_.load(std::memory_order_acquire);
+        // Destruction is only valid after producer and consumer have stopped.
+        // In that quiescent state, every live element is in [tail, head).
+        std::size_t tail = consumer_.tail.load(std::memory_order_relaxed);
+        const std::size_t head = producer_.head.load(std::memory_order_relaxed);
         while (tail != head) {
-            buffer_[tail].~T();
-            tail = (tail + 1) & mask_;
+            AllocatorTraits::destroy(allocator_, std::launder(storage_ + tail));
+            tail = increment(tail);
         }
-        ::operator delete[](buffer_, std::align_val_t(alignof(T)));
+        AllocatorTraits::deallocate(allocator_, storage_, Capacity);
     }
 
     SPSCQueue(const SPSCQueue&) = delete;
     SPSCQueue& operator=(const SPSCQueue&) = delete;
+    SPSCQueue(SPSCQueue&&) = delete;
+    SPSCQueue& operator=(SPSCQueue&&) = delete;
 
-    // Producer side. Returns false if the queue is full (never blocks).
-    template <typename U>
-    bool try_push(U&& item) noexcept(std::is_nothrow_constructible_v<T, U&&>) {
-        const std::size_t head = head_.load(std::memory_order_relaxed);
-        const std::size_t next_head = (head + 1) & mask_;
+    // Construct an element in-place. If T's constructor throws, the queue's
+    // indices are not advanced and the slot remains unpublished.
+    template <typename... Args>
+    bool try_emplace(Args&&... args) noexcept(
+        std::is_nothrow_constructible_v<T, Args&&...>) {
+        const std::size_t head = producer_.head.load(std::memory_order_relaxed);
+        const std::size_t next_head = increment(head);
 
-        // Fast path: use our cached view of tail_ first. Only fall back to
-        // a fresh atomic load (which forces a cross-core cache fetch) if
-        // our cached value suggests we might actually be full. This is
-        // the optimization mentioned in point 5 above.
-        if (next_head == cached_tail_) {
-            cached_tail_ = tail_.load(std::memory_order_acquire);
-            if (next_head == cached_tail_) {
-                return false;  // genuinely full
+        if (next_head == producer_.cached_tail) {
+            producer_.cached_tail = consumer_.tail.load(std::memory_order_acquire);
+            if (next_head == producer_.cached_tail) {
+                return false;
             }
         }
 
-        // Placement-construct into the slot. This is the "do the work"
-        // step that must complete BEFORE we publish head_.
-        ::new (static_cast<void*>(&buffer_[head])) T(std::forward<U>(item));
-
-        // release: publishes both the new head_ value AND everything
-        // written before this point (the placement-new above) to any
-        // thread that subsequently acquire-loads head_.
-        head_.store(next_head, std::memory_order_release);
+        AllocatorTraits::construct(allocator_, storage_ + head,
+                                   std::forward<Args>(args)...);
+        // Publish the fully constructed object to the consumer.
+        producer_.head.store(next_head, std::memory_order_release);
         return true;
     }
 
-    // Consumer side. Returns false if the queue is empty (never blocks).
-    bool try_pop(T& out) noexcept(std::is_nothrow_move_assignable_v<T>) {
-        const std::size_t tail = tail_.load(std::memory_order_relaxed);
+    template <typename U,
+              typename = std::enable_if_t<std::is_constructible_v<T, U&&>>>
+    bool try_push(U&& value) noexcept(std::is_nothrow_constructible_v<T, U&&>) {
+        return try_emplace(std::forward<U>(value));
+    }
 
-        if (tail == cached_head_) {
-            cached_head_ = head_.load(std::memory_order_acquire);
-            if (tail == cached_head_) {
-                return false;  // genuinely empty
+    // On successful return, out receives the front element and that slot is
+    // destroyed. If assignment throws, tail is not advanced and the slot
+    // remains constructed; a throwing move assignment may nevertheless have
+    // modified the stored value, so only the basic exception guarantee holds.
+    bool try_pop(T& out) noexcept(std::is_nothrow_assignable_v<T&, T&&>) {
+        const std::size_t tail = consumer_.tail.load(std::memory_order_relaxed);
+
+        if (tail == consumer_.cached_head) {
+            consumer_.cached_head = producer_.head.load(std::memory_order_acquire);
+            if (tail == consumer_.cached_head) {
+                return false;
             }
         }
 
-        T* slot = &buffer_[tail];
+        T* const slot = std::launder(storage_ + tail);
         out = std::move(*slot);
-        slot->~T();
+        AllocatorTraits::destroy(allocator_, slot);
 
-        tail_.store((tail + 1) & mask_, std::memory_order_release);
+        // Release the slot only after its object lifetime has ended.
+        consumer_.tail.store(increment(tail), std::memory_order_release);
         return true;
     }
 
-    // Approximate size — only safe as a hint (e.g. for metrics/logging),
-    // never for control flow, because by the time you read it, the other
-    // thread may have already changed it.
+    // A hint for telemetry only. Concurrent calls do not take a consistent
+    // snapshot and must never be used to decide whether push/pop will succeed.
     std::size_t size_approx() const noexcept {
-        std::size_t h = head_.load(std::memory_order_acquire);
-        std::size_t t = tail_.load(std::memory_order_acquire);
-        return (h - t) & mask_;
+        const std::size_t head = producer_.head.load(std::memory_order_relaxed);
+        const std::size_t tail = consumer_.tail.load(std::memory_order_relaxed);
+        return (head - tail) & kMask;
     }
 
-    static constexpr std::size_t capacity() noexcept { return Capacity - 1; }
+    bool is_lock_free() const noexcept {
+        return producer_.head.is_lock_free() && consumer_.tail.is_lock_free();
+    }
 
 private:
-    static constexpr std::size_t mask_ = Capacity - 1;
-    T* buffer_;
+    static constexpr std::size_t kMask = Capacity - 1;
 
-    // --- Producer-owned line ---
-    alignas(kCacheLineSize) std::atomic<std::size_t> head_{0};
-    std::size_t cached_tail_{0};
+    static T* allocate_storage(Allocator& allocator) {
+        if (Capacity > AllocatorTraits::max_size(allocator)) {
+            throw std::bad_array_new_length();
+        }
+        return AllocatorTraits::allocate(allocator, Capacity);
+    }
 
-    // --- Consumer-owned line ---
-    alignas(kCacheLineSize) std::atomic<std::size_t> tail_{0};
-    std::size_t cached_head_{0};
+    static constexpr std::size_t increment(std::size_t index) noexcept {
+        return (index + 1) & kMask;
+    }
+
+    Allocator allocator_{};
+    T* storage_;
+    ProducerState producer_{};
+    ConsumerState consumer_{};
 };
 
 }  // namespace lfq
