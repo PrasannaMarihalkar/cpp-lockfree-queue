@@ -1,1 +1,9 @@
-build/
+/build*/
+/cmake-build-*/
+*.o
+*.obj
+*.exe
+*.out
+*.profraw
+*.profdata
+/install-test/
