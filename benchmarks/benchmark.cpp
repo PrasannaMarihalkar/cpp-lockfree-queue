@@ -1,215 +1,271 @@
-// benchmark.cpp
-//
-// Two benchmarks, both standard in HFT-style interviews:
-//
-// 1. THROUGHPUT: producer pushes N items as fast as possible, consumer
-//    drains them as fast as possible. Measures items/sec.
-//
-// 2. PING-PONG LATENCY: thread A pushes a timestamped token, thread B
-//    pops it and immediately pushes it back, A measures round-trip time.
-//    This isolates *latency*, not throughput — the metric that actually
-//    matters in HFT (you care about the 99.9th percentile tick-to-trade
-//    latency far more than raw ops/sec). We report median, p99, p99.9,
-//    and max because mean is close to useless for latency-sensitive
-//    systems — a single GC-style pause or cache miss tail dominates
-//    decision-making far more than the average.
-//
-// Build: see CMakeLists.txt (Release mode, -O3, pin threads if possible)
-//
-// NOTE on methodology honesty: numbers below depend heavily on CPU,
-// whether threads are pinned to separate physical cores (use taskset /
-// SetThreadAffinityMask for production benchmarking), and whether
-// hyperthreading siblings are involved. This harness does NOT pin
-// threads by default — see README for how to do that for "real" numbers
-// you'd defend in an interview.
-
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cerrno>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
+#include <cstdlib>
 #include <numeric>
 #include <thread>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "mutex_queue.hpp"
 #include "spsc_queue.hpp"
 
+namespace {
+
 using Clock = std::chrono::steady_clock;
+constexpr std::size_t kQueueCapacity = 1U << 16;
+constexpr std::size_t kLatencyCapacity = 1024;
+constexpr std::size_t kDefaultItems = 5'000'000;
+constexpr std::size_t kDefaultRuns = 5;
+constexpr std::size_t kLatencyIterations = 100'000;
+constexpr std::size_t kLatencyWarmupIterations = 10'000;
 
-constexpr std::size_t kQueueCapacity = 1 << 16;  // 65536, power of two
-constexpr std::size_t kThroughputItems = 20'000'000;
-constexpr std::size_t kLatencyIterations = 200'000;
+struct ThroughputResult {
+    double items_per_second{};
+    bool data_valid{true};
+};
 
-// ---------------------------------------------------------------------
-// Throughput benchmark
-// ---------------------------------------------------------------------
-
-template <typename PushFn, typename PopFn>
-double run_throughput(const char* name, PushFn push, PopFn pop) {
+// The two worker threads are created before timing begins and rendezvous at a
+// start gate. Timing ends when the consumer has validated the final item, not
+// after the main thread has paid for thread joins.
+template <typename Queue>
+ThroughputResult run_throughput(Queue& queue, std::size_t item_count) {
+    std::atomic<unsigned> ready{0};
     std::atomic<bool> start{false};
-    std::atomic<std::size_t> consumed{0};
+    std::atomic<bool> data_valid{true};
+    Clock::time_point finished{};
 
     std::thread producer([&] {
-        while (!start.load(std::memory_order_acquire)) {}
-        for (std::size_t i = 0; i < kThroughputItems; ++i) {
-            while (!push(i)) {
-                std::this_thread::yield();  // backpressure: queue full
+        ready.fetch_add(1, std::memory_order_release);
+        while (!start.load(std::memory_order_acquire)) {
+            std::this_thread::yield();
+        }
+        for (std::size_t value = 0; value < item_count; ++value) {
+            while (!queue.try_push(value)) {
+                std::this_thread::yield();
             }
         }
     });
 
     std::thread consumer([&] {
-        while (!start.load(std::memory_order_acquire)) {}
-        std::size_t val;
-        std::size_t n = 0;
-        while (n < kThroughputItems) {
-            if (pop(val)) {
-                ++n;
+        ready.fetch_add(1, std::memory_order_release);
+        while (!start.load(std::memory_order_acquire)) {
+            std::this_thread::yield();
+        }
+        std::size_t expected = 0;
+        std::size_t value = 0;
+        while (expected < item_count) {
+            if (queue.try_pop(value)) {
+                if (value != expected) {
+                    data_valid.store(false, std::memory_order_relaxed);
+                }
+                ++expected;
             } else {
-                std::this_thread::yield();  // backpressure: queue empty
+                std::this_thread::yield();
             }
         }
-        consumed.store(n, std::memory_order_release);
+        finished = Clock::now();
     });
 
-    auto t0 = Clock::now();
+    while (ready.load(std::memory_order_acquire) != 2) {
+        std::this_thread::yield();
+    }
+    const auto started = Clock::now();
     start.store(true, std::memory_order_release);
+
     producer.join();
     consumer.join();
-    auto t1 = Clock::now();
 
-    double seconds = std::chrono::duration<double>(t1 - t0).count();
-    double items_per_sec = kThroughputItems / seconds;
-
-    std::printf("[%-18s] throughput: %12.0f items/sec  (%.3f sec for %zu items)\n",
-                name, items_per_sec, seconds, kThroughputItems);
-    return items_per_sec;
+    const double seconds = std::chrono::duration<double>(finished - started).count();
+    return {static_cast<double>(item_count) / seconds,
+            data_valid.load(std::memory_order_relaxed)};
 }
 
-// ---------------------------------------------------------------------
-// Ping-pong latency benchmark (SPSC only — mutex version included too)
-// ---------------------------------------------------------------------
+template <typename Queue>
+void benchmark_throughput(const char* label, std::size_t item_count,
+                          std::size_t runs) {
+    // Warm-up is deliberately discarded.
+    {
+        Queue warmup_queue;
+        (void)run_throughput(warmup_queue, std::max<std::size_t>(100'000, item_count / 20));
+    }
 
-void run_latency_spsc() {
-    lfq::SPSCQueue<std::uint64_t, 1024> a_to_b;
-    lfq::SPSCQueue<std::uint64_t, 1024> b_to_a;
-    std::vector<long long> latencies_ns;
-    latencies_ns.reserve(kLatencyIterations);
+    std::vector<double> samples;
+    samples.reserve(runs);
+    bool all_valid = true;
+    for (std::size_t run = 0; run < runs; ++run) {
+        Queue queue;
+        const auto result = run_throughput(queue, item_count);
+        samples.push_back(result.items_per_second);
+        all_valid = all_valid && result.data_valid;
+    }
 
+    std::sort(samples.begin(), samples.end());
+    const double median = samples[samples.size() / 2];
+    const double mean = std::accumulate(samples.begin(), samples.end(), 0.0) /
+                        static_cast<double>(samples.size());
+    std::printf("%-24s median %10.2f M items/s | mean %10.2f M items/s | data %s\n",
+                label, median / 1.0e6, mean / 1.0e6,
+                all_valid ? "verified" : "FAILED");
+}
+
+long long percentile(const std::vector<long long>& sorted, double p) {
+    const auto rank = static_cast<std::size_t>(std::ceil(p * sorted.size()));
+    const auto index = rank == 0 ? 0 : std::min(rank - 1, sorted.size() - 1);
+    return sorted[index];
+}
+
+template <typename Queue>
+void benchmark_round_trip_latency(const char* label) {
+    Queue outbound;
+    Queue inbound;
+    std::vector<long long> samples;
+    samples.reserve(kLatencyIterations);
+    std::atomic<unsigned> ready{0};
     std::atomic<bool> start{false};
+    std::atomic<bool> data_valid{true};
 
     std::thread responder([&] {
-        while (!start.load(std::memory_order_acquire)) {}
-        std::uint64_t token;
-        for (std::size_t i = 0; i < kLatencyIterations; ++i) {
-            while (!a_to_b.try_pop(token)) { /* spin */ }
-            while (!b_to_a.try_push(token)) { /* spin */ }
+        ready.fetch_add(1, std::memory_order_release);
+        while (!start.load(std::memory_order_acquire)) {
+            std::this_thread::yield();
+        }
+        std::uint64_t token = 0;
+        for (std::size_t i = 0; i < kLatencyWarmupIterations + kLatencyIterations; ++i) {
+            while (!outbound.try_pop(token)) {
+            }
+            while (!inbound.try_push(token)) {
+            }
         }
     });
 
-    start.store(true, std::memory_order_release);
-    std::uint64_t token = 0;
-    for (std::size_t i = 0; i < kLatencyIterations; ++i) {
-        auto t0 = Clock::now();
-        while (!a_to_b.try_push(token)) { /* spin */ }
-        std::uint64_t echoed;
-        while (!b_to_a.try_pop(echoed)) { /* spin */ }
-        auto t1 = Clock::now();
-        latencies_ns.push_back(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
-        ++token;
+    while (ready.load(std::memory_order_acquire) != 1) {
+        std::this_thread::yield();
     }
-    responder.join();
+    start.store(true, std::memory_order_release);
 
-    std::sort(latencies_ns.begin(), latencies_ns.end());
-    auto pct = [&](double p) {
-        std::size_t idx = static_cast<std::size_t>(p * latencies_ns.size());
-        if (idx >= latencies_ns.size()) idx = latencies_ns.size() - 1;
-        return latencies_ns[idx];
-    };
-    double mean = std::accumulate(latencies_ns.begin(), latencies_ns.end(), 0.0) /
-                  latencies_ns.size();
-
-    std::printf("\n[SPSC ping-pong latency, round-trip, %zu iters]\n", kLatencyIterations);
-    std::printf("  min:    %6lld ns\n", latencies_ns.front());
-    std::printf("  mean:   %6.0f ns\n", mean);
-    std::printf("  median: %6lld ns\n", pct(0.50));
-    std::printf("  p99:    %6lld ns\n", pct(0.99));
-    std::printf("  p99.9:  %6lld ns\n", pct(0.999));
-    std::printf("  max:    %6lld ns\n", latencies_ns.back());
-}
-
-void run_latency_mutex() {
-    lfq::MutexQueue<std::uint64_t> a_to_b;
-    lfq::MutexQueue<std::uint64_t> b_to_a;
-    std::vector<long long> latencies_ns;
-    latencies_ns.reserve(kLatencyIterations);
-
-    std::atomic<bool> start{false};
-
-    std::thread responder([&] {
-        while (!start.load(std::memory_order_acquire)) {}
-        std::uint64_t token;
-        for (std::size_t i = 0; i < kLatencyIterations; ++i) {
-            while (!a_to_b.try_pop(token)) { /* spin */ }
-            b_to_a.push(token);
+    for (std::size_t i = 0; i < kLatencyWarmupIterations + kLatencyIterations; ++i) {
+        const auto t0 = Clock::now();
+        const auto token = static_cast<std::uint64_t>(i);
+        while (!outbound.try_push(token)) {
         }
-    });
-
-    start.store(true, std::memory_order_release);
-    std::uint64_t token = 0;
-    for (std::size_t i = 0; i < kLatencyIterations; ++i) {
-        auto t0 = Clock::now();
-        a_to_b.push(token);
-        std::uint64_t echoed;
-        while (!b_to_a.try_pop(echoed)) { /* spin */ }
-        auto t1 = Clock::now();
-        latencies_ns.push_back(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
-        ++token;
+        std::uint64_t echoed = 0;
+        while (!inbound.try_pop(echoed)) {
+        }
+        const auto t1 = Clock::now();
+        if (echoed != token) {
+            data_valid.store(false, std::memory_order_relaxed);
+        }
+        if (i >= kLatencyWarmupIterations) {
+            samples.push_back(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count());
+        }
     }
     responder.join();
 
-    std::sort(latencies_ns.begin(), latencies_ns.end());
-    auto pct = [&](double p) {
-        std::size_t idx = static_cast<std::size_t>(p * latencies_ns.size());
-        if (idx >= latencies_ns.size()) idx = latencies_ns.size() - 1;
-        return latencies_ns[idx];
-    };
-    double mean = std::accumulate(latencies_ns.begin(), latencies_ns.end(), 0.0) /
-                  latencies_ns.size();
-
-    std::printf("\n[Mutex ping-pong latency, round-trip, %zu iters]\n", kLatencyIterations);
-    std::printf("  min:    %6lld ns\n", latencies_ns.front());
-    std::printf("  mean:   %6.0f ns\n", mean);
-    std::printf("  median: %6lld ns\n", pct(0.50));
-    std::printf("  p99:    %6lld ns\n", pct(0.99));
-    std::printf("  p99.9:  %6lld ns\n", pct(0.999));
-    std::printf("  max:    %6lld ns\n", latencies_ns.back());
+    std::sort(samples.begin(), samples.end());
+    const double mean = std::accumulate(samples.begin(), samples.end(), 0.0) /
+                        static_cast<double>(samples.size());
+    std::printf("%-24s median %6lld ns | p99 %6lld ns | p99.9 %7lld ns | mean %7.1f ns | data %s\n",
+                label, percentile(samples, 0.50), percentile(samples, 0.99),
+                percentile(samples, 0.999), mean,
+                data_valid.load(std::memory_order_relaxed) ? "verified" : "FAILED");
 }
 
-int main() {
-    std::printf("=== Throughput benchmark (%zu items, %zu capacity) ===\n",
-                kThroughputItems, kQueueCapacity);
-
-    {
-        lfq::SPSCQueue<std::size_t, kQueueCapacity> q;
-        run_throughput(
-            "lock-free SPSC",
-            [&](std::size_t v) { return q.try_push(v); },
-            [&](std::size_t& out) { return q.try_pop(out); });
+void print_build_info() {
+#if defined(__clang__)
+    std::printf("Compiler: Clang %s\n", __clang_version__);
+#elif defined(__GNUC__)
+    std::printf("Compiler: GCC %s\n", __VERSION__);
+#elif defined(_MSC_VER)
+    std::printf("Compiler: MSVC %d\n", _MSC_VER);
+#else
+    std::puts("Compiler: unknown");
+#endif
+    std::printf("C++ standard: %ld\n", static_cast<long>(__cplusplus));
+#if defined(__linux__)
+    std::puts("Operating system: Linux");
+    std::ifstream cpuinfo("/proc/cpuinfo");
+    std::string line;
+    while (std::getline(cpuinfo, line)) {
+        if (line.find("model name") == 0) {
+            const auto separator = line.find(':');
+            if (separator != std::string::npos) {
+                std::printf("CPU model: %s\n", line.substr(separator + 1).c_str());
+            }
+            break;
+        }
     }
-    {
-        lfq::MutexQueue<std::size_t> q;
-        run_throughput(
-            "mutex queue",
-            [&](std::size_t v) { q.push(v); return true; },
-            [&](std::size_t& out) { return q.try_pop(out); });
+#elif defined(_WIN32)
+    std::puts("Operating system: Windows");
+#elif defined(__APPLE__)
+    std::puts("Operating system: macOS");
+#else
+    std::puts("Operating system: unknown");
+#endif
+    std::printf("Hardware threads reported: %u\n", std::thread::hardware_concurrency());
+    std::puts("Timing source: std::chrono::steady_clock");
+    std::puts("Affinity: not set by this program (use taskset on Linux when appropriate)");
+}
+
+bool parse_size(const char* text, std::size_t& value) {
+    if (text[0] == '-') {
+        return false;
+    }
+    char* end = nullptr;
+    errno = 0;
+    const unsigned long long parsed = std::strtoull(text, &end, 10);
+    if (errno == ERANGE || text == end || *end != '\0' || parsed == 0) {
+        return false;
+    }
+    value = static_cast<std::size_t>(parsed);
+    return static_cast<unsigned long long>(value) == parsed;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::size_t items = kDefaultItems;
+    std::size_t runs = kDefaultRuns;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string_view(argv[i]) == "--items" && i + 1 < argc) {
+            if (!parse_size(argv[++i], items)) {
+                std::fprintf(stderr, "Invalid --items value\n");
+                return EXIT_FAILURE;
+            }
+        } else if (std::string_view(argv[i]) == "--runs" && i + 1 < argc) {
+            if (!parse_size(argv[++i], runs)) {
+                std::fprintf(stderr, "Invalid --runs value\n");
+                return EXIT_FAILURE;
+            }
+        } else if (std::string_view(argv[i]) == "--help") {
+            std::puts("Usage: benchmark [--items N] [--runs N]");
+            return EXIT_SUCCESS;
+        } else {
+            std::fprintf(stderr, "Unknown or incomplete argument: %s\n", argv[i]);
+            return EXIT_FAILURE;
+        }
     }
 
-    run_latency_spsc();
-    run_latency_mutex();
+    print_build_info();
+    std::printf("Throughput: %zu items x %zu measured runs (+ warm-up), capacity %zu\n\n",
+                items, runs, kQueueCapacity - 1);
+    benchmark_throughput<lfq::SPSCQueue<std::size_t, kQueueCapacity>>(
+        "atomic SPSC ring", items, runs);
+    benchmark_throughput<lfq::MutexRingQueue<std::size_t, kQueueCapacity>>(
+        "bounded mutex ring", items, runs);
 
-    return 0;
+    std::puts("\nRound-trip latency (not one-way queue latency):");
+    benchmark_round_trip_latency<lfq::SPSCQueue<std::uint64_t, kLatencyCapacity>>(
+        "atomic SPSC ring");
+    benchmark_round_trip_latency<lfq::MutexRingQueue<std::uint64_t, kLatencyCapacity>>(
+        "bounded mutex ring");
+    return EXIT_SUCCESS;
 }
