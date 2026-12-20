@@ -24,7 +24,9 @@ using Clock = std::chrono::steady_clock;
 constexpr std::size_t kQueueCapacity = 1U << 16;
 constexpr std::size_t kLatencyCapacity = 1024;
 constexpr std::size_t kDefaultItems = 5'000'000;
+constexpr std::size_t kMaxItems = 1'000'000'000;
 constexpr std::size_t kDefaultRuns = 5;
+constexpr std::size_t kMaxRuns = 100;
 constexpr std::size_t kLatencyIterations = 100'000;
 constexpr std::size_t kLatencyWarmupIterations = 10'000;
 
@@ -146,10 +148,16 @@ ThroughputResult run_throughput(Queue& queue, std::size_t item_count) {
 template <typename Queue>
 bool benchmark_throughput(const char* label, std::size_t item_count,
                           std::size_t runs) {
-    // Warm-up is deliberately discarded.
+    // Warm-up is deliberately discarded from statistics, but validation errors
+    // are never silently ignored.
     {
         Queue warmup_queue;
-        (void)run_throughput(warmup_queue, std::max<std::size_t>(100'000, item_count / 20));
+        const auto warmup = run_throughput(
+            warmup_queue, std::max<std::size_t>(100'000, item_count / 20));
+        if (!warmup.data_valid || !warmup.ok) {
+            std::fprintf(stderr, "%-24s warm-up validation FAILED\n", label);
+            return false;
+        }
     }
 
     std::vector<double> samples;
@@ -317,14 +325,15 @@ void print_build_info() {
     std::puts("Affinity: not set by this program (use taskset on Linux when appropriate)");
 }
 
-bool parse_size(const char* text, std::size_t& value) {
-    if (text[0] == '-') {
+bool parse_size(const char* text, std::size_t& value, std::size_t max_value) {
+    if (text[0] == '-' || text[0] == '\0') {
         return false;
     }
     char* end = nullptr;
     errno = 0;
     const unsigned long long parsed = std::strtoull(text, &end, 10);
-    if (errno == ERANGE || text == end || *end != '\0' || parsed == 0) {
+    if (errno == ERANGE || text == end || *end != '\0' || parsed == 0 ||
+        parsed > max_value) {
         return false;
     }
     value = static_cast<std::size_t>(parsed);
@@ -334,45 +343,56 @@ bool parse_size(const char* text, std::size_t& value) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::size_t items = kDefaultItems;
-    std::size_t runs = kDefaultRuns;
-    for (int i = 1; i < argc; ++i) {
-        if (std::string_view(argv[i]) == "--items" && i + 1 < argc) {
-            if (!parse_size(argv[++i], items)) {
-                std::fprintf(stderr, "Invalid --items value\n");
+    try {
+        std::size_t items = kDefaultItems;
+        std::size_t runs = kDefaultRuns;
+        for (int i = 1; i < argc; ++i) {
+            if (std::string_view(argv[i]) == "--items" && i + 1 < argc) {
+                if (!parse_size(argv[++i], items, kMaxItems)) {
+                    std::fprintf(stderr, "Invalid --items value (must be 1..%zu)\n",
+                                 kMaxItems);
+                    return EXIT_FAILURE;
+                }
+            } else if (std::string_view(argv[i]) == "--runs" && i + 1 < argc) {
+                if (!parse_size(argv[++i], runs, kMaxRuns)) {
+                    std::fprintf(stderr, "Invalid --runs value (must be 1..%zu)\n",
+                                 kMaxRuns);
+                    return EXIT_FAILURE;
+                }
+            } else if (std::string_view(argv[i]) == "--help") {
+                std::printf("Usage: benchmark [--items N (1..%zu)] [--runs N (1..%zu)]\n",
+                            kMaxItems, kMaxRuns);
+                return EXIT_SUCCESS;
+            } else {
+                std::fprintf(stderr, "Unknown or incomplete argument: %s\n", argv[i]);
                 return EXIT_FAILURE;
             }
-        } else if (std::string_view(argv[i]) == "--runs" && i + 1 < argc) {
-            if (!parse_size(argv[++i], runs)) {
-                std::fprintf(stderr, "Invalid --runs value\n");
-                return EXIT_FAILURE;
-            }
-        } else if (std::string_view(argv[i]) == "--help") {
-            std::puts("Usage: benchmark [--items N] [--runs N]");
-            return EXIT_SUCCESS;
-        } else {
-            std::fprintf(stderr, "Unknown or incomplete argument: %s\n", argv[i]);
-            return EXIT_FAILURE;
         }
+
+        print_build_info();
+        std::printf("Throughput: %zu items x %zu measured runs (+ warm-up), capacity %zu\n\n",
+                    items, runs, kQueueCapacity - 1);
+        bool all_ok = true;
+        all_ok = benchmark_throughput<lfq::SPSCQueue<std::size_t, kQueueCapacity>>(
+                     "atomic SPSC ring", items, runs) &&
+                 all_ok;
+        all_ok = benchmark_throughput<lfq::MutexRingQueue<std::size_t, kQueueCapacity>>(
+                     "bounded mutex ring", items, runs) &&
+                 all_ok;
+
+        std::puts("\nRound-trip latency (not one-way queue latency):");
+        all_ok = benchmark_round_trip_latency<lfq::SPSCQueue<std::uint64_t, kLatencyCapacity>>(
+                     "atomic SPSC ring") &&
+                 all_ok;
+        all_ok = benchmark_round_trip_latency<lfq::MutexRingQueue<std::uint64_t, kLatencyCapacity>>(
+                     "bounded mutex ring") &&
+                 all_ok;
+        return all_ok ? EXIT_SUCCESS : EXIT_FAILURE;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "Benchmark failed with exception: %s\n", e.what());
+        return EXIT_FAILURE;
+    } catch (...) {
+        std::fprintf(stderr, "Benchmark failed with unknown exception\n");
+        return EXIT_FAILURE;
     }
-
-    print_build_info();
-    std::printf("Throughput: %zu items x %zu measured runs (+ warm-up), capacity %zu\n\n",
-                items, runs, kQueueCapacity - 1);
-    bool all_ok = true;
-    all_ok = benchmark_throughput<lfq::SPSCQueue<std::size_t, kQueueCapacity>>(
-                 "atomic SPSC ring", items, runs) &&
-             all_ok;
-    all_ok = benchmark_throughput<lfq::MutexRingQueue<std::size_t, kQueueCapacity>>(
-                 "bounded mutex ring", items, runs) &&
-             all_ok;
-
-    std::puts("\nRound-trip latency (not one-way queue latency):");
-    all_ok = benchmark_round_trip_latency<lfq::SPSCQueue<std::uint64_t, kLatencyCapacity>>(
-                 "atomic SPSC ring") &&
-             all_ok;
-    all_ok = benchmark_round_trip_latency<lfq::MutexRingQueue<std::uint64_t, kLatencyCapacity>>(
-                 "bounded mutex ring") &&
-             all_ok;
-    return all_ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }
