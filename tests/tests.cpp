@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <memory>
 #include <limits>
+#include <random>
 #include <stdexcept>
 #include <thread>
 #include <type_traits>
@@ -253,6 +254,171 @@ void test_throwing_output_assignment_keeps_slot_published() {
     CHECK(output.value == 123);
 }
 
+struct MutatingThenThrowAssignment {
+    static inline bool should_throw = false;
+    static inline int alive = 0;
+    int value{0};
+    bool moved_from{false};
+
+    explicit MutatingThenThrowAssignment(int v = 0) noexcept : value(v) { ++alive; }
+    MutatingThenThrowAssignment(const MutatingThenThrowAssignment& other) noexcept
+        : value(other.value), moved_from(other.moved_from) {
+        ++alive;
+    }
+    MutatingThenThrowAssignment(MutatingThenThrowAssignment&& other) noexcept
+        : value(other.value), moved_from(other.moved_from) {
+        other.moved_from = true;
+        ++alive;
+    }
+    MutatingThenThrowAssignment& operator=(MutatingThenThrowAssignment&& other) {
+        other.value = -999;
+        other.moved_from = true;
+        if (should_throw) {
+            throw std::runtime_error("assignment failed after source mutation");
+        }
+        value = other.value;
+        return *this;
+    }
+    ~MutatingThenThrowAssignment() noexcept { --alive; }
+};
+
+void test_throwing_move_assignment_after_source_mutation() {
+    MutatingThenThrowAssignment::alive = 0;
+    MutatingThenThrowAssignment::should_throw = false;
+    {
+        lfq::SPSCQueue<MutatingThenThrowAssignment, 4> queue;
+        CHECK(queue.try_emplace(123));
+        MutatingThenThrowAssignment output(0);
+        MutatingThenThrowAssignment::should_throw = true;
+        bool threw = false;
+        try {
+            (void)queue.try_pop(output);
+        } catch (const std::runtime_error&) {
+            threw = true;
+        }
+        CHECK(threw);
+        // Basic guarantee: slot remains published and valid to destroy/retry.
+        CHECK(queue.size_approx() == 1);
+        MutatingThenThrowAssignment::should_throw = false;
+        CHECK(queue.try_pop(output));
+        CHECK(queue.size_approx() == 0);
+        // Source was mutated prior to throwing.
+        CHECK(output.value == -999);
+    }
+    CHECK(MutatingThenThrowAssignment::alive == 0);
+}
+
+void test_randomized_scheduling_stress() {
+    constexpr std::size_t item_count = 200'000;
+    constexpr std::uint64_t seed = 0xC0FFEE123456789ULL;
+    lfq::SPSCQueue<std::size_t, 8> queue;
+    std::atomic<bool> failed{false};
+
+    std::thread producer([&] {
+        std::mt19937_64 rng(seed);
+        for (std::size_t i = 0; i < item_count; ++i) {
+            if ((rng() & 0x7U) == 0U) {
+                std::this_thread::yield();
+            }
+            while (!queue.try_push(i)) {
+                std::this_thread::yield();
+            }
+        }
+    });
+
+    std::thread consumer([&] {
+        std::mt19937_64 rng(seed ^ 0x9E3779B97F4A7C15ULL);
+        std::size_t expected = 0;
+        std::size_t value = 0;
+        while (expected < item_count) {
+            if ((rng() & 0x7U) == 0U) {
+                std::this_thread::yield();
+            }
+            if (queue.try_pop(value)) {
+                if (value != expected) {
+                    failed.store(true, std::memory_order_relaxed);
+                }
+                ++expected;
+            } else {
+                std::this_thread::yield();
+            }
+        }
+    });
+
+    producer.join();
+    consumer.join();
+    CHECK(!failed.load(std::memory_order_relaxed));
+    CHECK(queue.size_approx() == 0);
+}
+
+struct ConcurrentTracked {
+    static inline std::atomic<std::int64_t> alive{0};
+    static inline std::atomic<std::int64_t> constructed{0};
+    static inline std::atomic<std::int64_t> destroyed{0};
+    std::size_t value;
+
+    explicit ConcurrentTracked(std::size_t v = 0) noexcept : value(v) {
+        alive.fetch_add(1, std::memory_order_relaxed);
+        constructed.fetch_add(1, std::memory_order_relaxed);
+    }
+    ConcurrentTracked(const ConcurrentTracked& other) noexcept : value(other.value) {
+        alive.fetch_add(1, std::memory_order_relaxed);
+        constructed.fetch_add(1, std::memory_order_relaxed);
+    }
+    ConcurrentTracked(ConcurrentTracked&& other) noexcept : value(other.value) {
+        alive.fetch_add(1, std::memory_order_relaxed);
+        constructed.fetch_add(1, std::memory_order_relaxed);
+    }
+    ConcurrentTracked& operator=(const ConcurrentTracked&) noexcept = default;
+    ConcurrentTracked& operator=(ConcurrentTracked&&) noexcept = default;
+    ~ConcurrentTracked() noexcept {
+        alive.fetch_sub(1, std::memory_order_relaxed);
+        destroyed.fetch_add(1, std::memory_order_relaxed);
+    }
+};
+
+void test_concurrent_nontrivial_lifetime() {
+    ConcurrentTracked::alive.store(0, std::memory_order_relaxed);
+    ConcurrentTracked::constructed.store(0, std::memory_order_relaxed);
+    ConcurrentTracked::destroyed.store(0, std::memory_order_relaxed);
+    constexpr std::size_t item_count = 100'000;
+    std::atomic<bool> failed{false};
+
+    {
+        lfq::SPSCQueue<ConcurrentTracked, 16> queue;
+        std::thread producer([&] {
+            for (std::size_t i = 0; i < item_count; ++i) {
+                while (!queue.try_emplace(i)) {
+                    std::this_thread::yield();
+                }
+            }
+        });
+
+        std::thread consumer([&] {
+            std::size_t expected = 0;
+            ConcurrentTracked out(0);
+            while (expected < item_count) {
+                if (queue.try_pop(out)) {
+                    if (out.value != expected) {
+                        failed.store(true, std::memory_order_relaxed);
+                    }
+                    ++expected;
+                } else {
+                    std::this_thread::yield();
+                }
+            }
+        });
+
+        producer.join();
+        consumer.join();
+    }
+
+    CHECK(!failed.load(std::memory_order_relaxed));
+    CHECK(ConcurrentTracked::alive.load(std::memory_order_relaxed) == 0);
+    CHECK(ConcurrentTracked::constructed.load(std::memory_order_relaxed) ==
+          ConcurrentTracked::destroyed.load(std::memory_order_relaxed));
+}
+
 struct CountedConstruction {
     static inline int constructions = 0;
     int value;
@@ -326,6 +492,12 @@ int main() {
     std::puts("[PASS] throwing construction");
     test_throwing_output_assignment_keeps_slot_published();
     std::puts("[PASS] throwing output assignment");
+    test_throwing_move_assignment_after_source_mutation();
+    std::puts("[PASS] throwing move assignment after source mutation");
+    test_randomized_scheduling_stress();
+    std::puts("[PASS] randomized scheduling stress");
+    test_concurrent_nontrivial_lifetime();
+    std::puts("[PASS] concurrent non-trivial lifetime tracking");
     test_full_queue_does_not_construct_rejected_item();
     std::puts("[PASS] full queue does not construct rejected item");
     test_allocation_size_is_checked();
