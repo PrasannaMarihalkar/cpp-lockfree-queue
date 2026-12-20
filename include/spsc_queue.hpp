@@ -110,9 +110,14 @@ public:
     }
 
     // On successful return, out receives the front element and that slot is
-    // destroyed. If assignment throws, tail is not advanced and the slot
-    // remains constructed; a throwing move assignment may nevertheless have
-    // modified the stored value, so only the basic exception guarantee holds.
+    // destroyed. If assignment throws:
+    //   * The consumer index (tail) is not advanced.
+    //   * The slot remains a live, constructed object.
+    //   * The element's value may have been changed or moved-from.
+    //   * Retrying try_pop() is memory-safe under the SPSC contract, but
+    //     cannot guarantee recovery of the original payload.
+    //   * Only the basic exception guarantee holds; the original queue value
+    //     is not guaranteed to be preserved.
     bool try_pop(T& out) noexcept(std::is_nothrow_assignable_v<T&, T&&>) {
         const std::size_t tail = consumer_.tail.load(std::memory_order_relaxed);
 
