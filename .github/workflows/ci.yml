@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "hardening/**", "feature/**"]
+    branches: [main, "hardening/**", "feature/**", "improvement/**"]
   pull_request:
     branches: [main]
 
@@ -96,8 +96,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Configure
-        run: cmake -S . -B build -A x64 -DQUEUE_BUILD_BENCHMARKS=OFF
+        run: cmake -S . -B build -A x64
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Benchmark smoke test
+        shell: pwsh
+        run: |
+          $output = & .\build\Release\queue_benchmark.exe --items 100000 --runs 2
+          $exitCode = $LASTEXITCODE
+          $output
+          if ($exitCode -ne 0) {
+            throw "queue_benchmark failed with exit code $exitCode"
+          }
+          if (($output -join "`n") -notmatch "data verified") {
+            throw "queue_benchmark output did not report verified data"
+          }
